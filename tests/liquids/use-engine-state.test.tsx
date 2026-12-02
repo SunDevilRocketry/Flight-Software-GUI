@@ -144,8 +144,8 @@ describe("engine state source transitions", () => {
     const { result } = renderHook(() => useEngineState(noDataSourceEngineState(), daqState, true));
     const { sensors } = result.current.state;
 
-    expect(sensors.loxTankPressurePa.value).toBe(1);
-    expect(sensors.keroseneTankPressurePa.value).toBe(2);
+    expect(sensors.keroseneTankPressurePa.value).toBe(1);
+    expect(sensors.loxTankPressurePa.value).toBe(2);
     expect(sensors.chamberPressurePa.value).toBe(3);
     expect(sensors.gn2PressurePa.value).toBeNaN();
     expect(sensors.thrustNewtons.value).toBeCloseTo(150 * 4.448221615);

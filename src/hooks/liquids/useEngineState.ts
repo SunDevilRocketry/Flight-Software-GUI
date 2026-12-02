@@ -187,7 +187,7 @@ function daqLoadCellReading(daqState: DaqState): SensorReading {
 function engineStateFromDaq(daqState: DaqState, previousState: EngineState): EngineState {
   // PT roles per cart schematic
   const pressureSensorIds = ["pt0", "pt1", "pt2", "dpt0", "dpt1"];
-  const [loxTankPressure, keroseneTankPressure, chamberPressure, loxOrificeDifferentialPressure, keroseneOrificeDifferentialPressure] = pressureSensorIds
+  const [keroseneTankPressure, loxTankPressure, chamberPressure, loxOrificeDifferentialPressure, keroseneOrificeDifferentialPressure] = pressureSensorIds
     .map((sensorId) => daqReading(daqState, sensorId, { value: Number.NaN, status: ReadingStatus.UNCONFIGURED }));
   const valveIds: Record<ValveId, string> = {
     [ValveId.LoxPressurization]: "lox_press",
