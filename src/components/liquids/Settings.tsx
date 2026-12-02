@@ -46,11 +46,11 @@ const categories: { id: SettingsCategory; label: string }[] = [
 ];
 
 interface SettingsProps {
-  daqUrl: string;
+  daqUrl?: string;
   onMockDataSourceChange: (enabled: boolean) => void;
   onMockSensorStatusChange: (status: ReadingStatus) => void;
-  onDaqUrlChange: (url: string) => void;
-  onTare: () => Promise<void>;
+  onDaqUrlChange?: (url: string) => void;
+  onTare?: () => Promise<void>;
   mainValveTrimEnabled?: boolean;
   mainValveTrimValves?: Record<string, DaqValveState>;
   onMainValveNudge?: (name: MainValveId, direction: NudgeDirection, steps: number) => void;
@@ -84,7 +84,7 @@ function UnitSelect({ label, onChange, options, value }: UnitSelectProps) {
  * @param props Settings properties and mock-status callback.
  * @returns The rendered settings control and dialog.
  */
-export function Settings({ daqUrl, mainValveTrimEnabled = false, mainValveTrimValves = {}, onDaqUrlChange, onMainValveNudge = () => {}, onMockDataSourceChange, onMockSensorStatusChange, onTare }: SettingsProps) {
+export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnabled = false, mainValveTrimValves = {}, onDaqUrlChange = () => {}, onMainValveNudge = () => {}, onMockDataSourceChange, onMockSensorStatusChange, onTare = () => Promise.resolve() }: SettingsProps) {
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>("general");
   const [isAlertsMuted, setIsAlertsMuted] = useState(areAlertAuralsMuted);

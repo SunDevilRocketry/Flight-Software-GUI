@@ -10,9 +10,9 @@ import { forceHandler } from "@/utils/units/units";
 interface DaqBackendStatusProps {
   baseUrl: string;
   connectionFailed: boolean;
-  draftUrl: string;
+  draftUrl?: string;
   isConnected: boolean;
-  onDraftUrlChange: (url: string) => void;
+  onDraftUrlChange?: (url: string) => void;
   onConnect: (baseUrl: string) => void;
   onDisconnect: () => void;
   status: DaqStatus | null;
@@ -24,7 +24,7 @@ interface DaqBackendStatusProps {
  * @param props DAQ connection state, status, and connection callbacks.
  * @returns The rendered DAQ status panel.
  */
-export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, draftUrl, isConnected, logger, onConnect, onDisconnect, onDraftUrlChange, status }: DaqBackendStatusProps) {
+export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, draftUrl = baseUrl, isConnected, logger, onConnect, onDisconnect, onDraftUrlChange = () => {}, status }: DaqBackendStatusProps) {
   const connectionLabel = !isConnected ? "Disconnected" : connectionFailed ? "Connection failed" : status?.ok ? "Connected" : "Connecting";
   const connectionClasses = !isConnected
     ? "text-base-500"

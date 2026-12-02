@@ -25,7 +25,7 @@ import { Step } from "./Step";
 
 interface SequenceProps {
   abortControl: ReactNode;
-  daqUrl: string;
+  daqUrl?: string;
   mockDataEnabled: boolean;
   daqSequence: DaqSequenceDefinition | null;
   daqFireState: DaqFireState;
@@ -38,11 +38,11 @@ interface SequenceProps {
   isActuatorNormallyOpen?: (actuatorId: string) => boolean;
   onMockDataSourceChange: (enabled: boolean) => void;
   onMockSensorStatusChange: (status: ReadingStatus) => void;
-  onDaqUrlChange: (url: string) => void;
-  onTare: () => Promise<void>;
-  mainValveTrimEnabled: boolean;
-  mainValveTrimValves: Record<string, DaqValveState>;
-  onMainValveNudge: (name: MainValveId, direction: NudgeDirection, steps: number) => void;
+  onDaqUrlChange?: (url: string) => void;
+  onTare?: () => Promise<void>;
+  mainValveTrimEnabled?: boolean;
+  mainValveTrimValves?: Record<string, DaqValveState>;
+  onMainValveNudge?: (name: MainValveId, direction: NudgeDirection, steps: number) => void;
   onDaqFire: () => Promise<void>;
   onDaqSequenceToggle: () => Promise<void>;
   onDaqSequenceStop?: () => Promise<void>;
@@ -86,7 +86,7 @@ const parseTimer = (value: string) => {
 export function Sequence({
   abortControl,
   isActuatorNormallyOpen,
-  daqUrl,
+  daqUrl = "http://localhost:8000",
   daqSequence,
   daqFireState,
   daqSequenceName,
@@ -104,11 +104,11 @@ export function Sequence({
   onMockSensorStatusChange,
   onSequenceJump,
   onSequenceStateChange,
-  onDaqUrlChange,
-  onTare,
-  mainValveTrimEnabled,
-  mainValveTrimValves,
-  onMainValveNudge,
+  onDaqUrlChange = () => {},
+  onTare = () => Promise.resolve(),
+  mainValveTrimEnabled = false,
+  mainValveTrimValves = {},
+  onMainValveNudge = () => {},
   stopSignal,
 }: SequenceProps) {
   const [isRunning, setIsRunning] = useState(false);
