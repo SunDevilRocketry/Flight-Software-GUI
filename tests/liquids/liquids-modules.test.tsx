@@ -41,7 +41,6 @@ describe("Liquids Dashboard modules", () => {
         isConnected={false}
         onConnect={onConnect}
         onDisconnect={onDisconnect}
-        onToggleRecording={vi.fn()}
         status={null}
         daqState={null}
         logger={null}
@@ -61,7 +60,6 @@ describe("Liquids Dashboard modules", () => {
         isConnected
         onConnect={onConnect}
         onDisconnect={onDisconnect}
-        onToggleRecording={vi.fn()}
         status={status}
         daqState={{
           ...createInitialDaqState(),

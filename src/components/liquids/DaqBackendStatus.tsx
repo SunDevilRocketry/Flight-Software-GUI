@@ -16,14 +16,13 @@ interface DaqBackendStatusProps {
   status: DaqStatus | null;
   daqState: DaqState | null;
   logger: DaqLoggerStatus | null;
-  onToggleRecording: () => void;
 }
 
 /** Displays DAQ connection controls and the latest backend status.
  * @param props DAQ connection state, status, and connection callbacks.
  * @returns The rendered DAQ status panel.
  */
-export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnected, logger, onConnect, onDisconnect, onToggleRecording, status }: DaqBackendStatusProps) {
+export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnected, logger, onConnect, onDisconnect, status }: DaqBackendStatusProps) {
   const [draftUrl, setDraftUrl] = useState(baseUrl);
   const connectionLabel = !isConnected ? "Disconnected" : connectionFailed ? "Connection failed" : status?.ok ? "Connected" : "Connecting";
   const connectionClasses = !isConnected
@@ -115,15 +114,6 @@ export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnec
           {logger?.error ? ` ${logger.error}` : ""}
         </dd>
       </dl>
-      {isConnected && logger && (
-        <button
-          className={`mt-3 h-9 border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${logger.recording ? "border-accent-red text-accent-red hover:bg-base-200" : "border-base-400 hover:bg-base-200"}`}
-          type="button"
-          onClick={onToggleRecording}
-        >
-          {logger.recording ? "Stop recording" : "Start recording"}
-        </button>
-      )}
     </section>
   );
 }

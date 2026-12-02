@@ -66,7 +66,7 @@ export function LiquidsDashboard() {
   const mockSensorStatusRef = useRef(ReadingStatus.NOMINAL);
   const mockStateAtDaqConnectRef = useRef<EngineState | null>(null);
   const mainValveAnimationTimersRef = useRef<Partial<Record<ValveId, number>>>({});
-  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveNormallyOpen, isValveUnwired, logger, nudgeMain, startRecording, stopRecording, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
+  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, startRecording, stopRecording, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
   const liveSourceReady = isDaqConnected && daqStateReady;
   // Don't send valve commands while the displayed state is old.
   const valveControlsBlocked = liveSourceReady && (!daqState.streaming || daqState.isStale || !daqStatus?.ok || daqStatus.stale);
@@ -674,7 +674,6 @@ export function LiquidsDashboard() {
           />
           <section className="flex shrink-0 flex-col gap-4 p-4">
             <DaqBackendStatus
-              key={baseUrl}
               baseUrl={baseUrl}
               connectionFailed={connectionFailed}
               isConnected={isDaqConnected}
@@ -695,13 +694,6 @@ export function LiquidsDashboard() {
               status={daqStatus}
               daqState={liveSourceReady ? daqState : null}
               logger={logger}
-              onToggleRecording={() => {
-                const command = logger?.recording ? stopRecording : startRecording;
-                void command().catch((error: unknown) => {
-                  const { message, priority } = describeDaqError(error);
-                  new Alert("Recording command failed", message, priority);
-                });
-              }}
             />
             {isDaqConnected && <MainValveTrim
               enabled={daqStateReady && !daqState.isStale && !daqState.sequence.active}

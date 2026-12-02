@@ -103,7 +103,6 @@ describe("Liquids Dashboard hazard mitigation", () => {
         isConnected={false}
         onConnect={vi.fn()}
         onDisconnect={vi.fn()}
-        onToggleRecording={vi.fn()}
         status={null}
         daqState={null}
         logger={null}

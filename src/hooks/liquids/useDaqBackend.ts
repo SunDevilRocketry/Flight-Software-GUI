@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertPriority, clearAlerts } from "@/utils/liquids/alert";
 import { daqApi, describeDaqError, type DaqLoggerStatus, type DaqSequenceStatus, type DaqStatus } from "@/utils/liquids/daqApi";
@@ -11,7 +11,6 @@ import { createInitialDaqState, subscribeToLiquidsSse, type DaqState, type DaqVa
 import { ValveId } from "./useMockEngine";
 
 const DEFAULT_DAQ_URL = "http://localhost:8000";
-const noSubscribe = () => () => {};
 const STATUS_POLL_INTERVAL_MS = 1_000;
 
 const actuatorNames: Record<ValveId, string> = {
@@ -60,10 +59,7 @@ export interface UseDaqBackendResult {
 
 /** Manages DAQ connection state and periodic status polling. */
 export function useDaqBackend(): UseDaqBackendResult {
-  // Default to the host that served the page, so browsers on the LAN reach the DAQ laptop.
-  const pageDaqUrl = useSyncExternalStore(noSubscribe, () => `http://${window.location.hostname}:8000`, () => DEFAULT_DAQ_URL);
-  const [connectedUrl, setBaseUrl] = useState<string | null>(null);
-  const baseUrl = connectedUrl ?? pageDaqUrl;
+  const [baseUrl, setBaseUrl] = useState(DEFAULT_DAQ_URL);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionFailed, setConnectionFailed] = useState(false);
   const [status, setStatus] = useState<DaqStatus | null>(null);
