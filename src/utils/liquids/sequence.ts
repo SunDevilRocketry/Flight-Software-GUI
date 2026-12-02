@@ -120,7 +120,11 @@ export function actuatorNameToDisplayName(actuatorId: string): string {
 }
 
 /** Formats actions with GUI-relative timestamps and dashboard actuator labels. */
-export function describeSequenceActions(actions: DaqSequenceAction[], ignitionSeconds: number): string {
+export function describeSequenceActions(
+  actions: DaqSequenceAction[],
+  ignitionSeconds: number,
+  isNormallyOpen: (actuatorId: string) => boolean = () => false,
+): string {
   return [...actions]
     .sort(([firstTime], [secondTime]) => firstTime - secondTime)
     .map(([timeSeconds, actuatorId, state]) => {
@@ -132,7 +136,8 @@ export function describeSequenceActions(actions: DaqSequenceAction[], ignitionSe
       } else if (actuatorId === "ignition_fire") {
         description = state === 1 ? "IGNITE" : "IGNITION OFF";
       } else {
-        description = `${state === 1 ? "OPEN" : "CLOSE"} ${actuatorNameToDisplayName(actuatorId)}`;
+        // A normally-open valve closes when energised.
+        description = `${(state === 1) !== isNormallyOpen(actuatorId) ? "OPEN" : "CLOSE"} ${actuatorNameToDisplayName(actuatorId)}`;
       }
 
       return `${actionTime} ${description}`;

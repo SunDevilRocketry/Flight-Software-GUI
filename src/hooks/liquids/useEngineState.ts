@@ -5,7 +5,7 @@ import { Alert, AlertPriority } from "@/utils/liquids/alert";
 import { forceHandler, pressureHandler, temperatureHandler } from "@/utils/units/units";
 import { formatSignificantFigures } from "@/utils/units/significantFigures";
 
-import { createInitialDaqState, type DaqSensorState, type DaqState } from "../SSE/sseLiquids";
+import { createInitialDaqState, isValveOpen, type DaqSensorState, type DaqState } from "../SSE/sseLiquids";
 import { mockEngineState, noDataSourceEngineState, ValveId } from "./useMockEngine";
 import type { EngineSensors, EngineState, SensorReading } from "./useMockEngine";
 
@@ -247,7 +247,7 @@ function engineStateFromDaq(daqState: DaqState, previousState: EngineState): Eng
       valves: Object.fromEntries(
         Object.entries(valveIds).map(([id, valveId]) => [
           id,
-          daqState.valves[valveId]?.status.toLowerCase() === "open",
+          isValveOpen(daqState.valves[valveId]),
         ]),
       ) as Record<ValveId, boolean>,
     },

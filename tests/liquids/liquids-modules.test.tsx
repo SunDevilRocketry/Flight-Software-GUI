@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createInitialDaqState } from "@/hooks/SSE/sseLiquids";
 import { DaqBackendStatus } from "@/components/liquids/DaqBackendStatus";
+import { MainValveTrim } from "@/components/liquids/MainValveTrim";
 import { Readings } from "@/components/liquids/Readings";
 import { ValveControl } from "@/components/liquids/pid/grid-items/ValveControl";
 import { RollingChart } from "@/components/widgets/RollingChart";
@@ -83,6 +84,30 @@ describe("Liquids Dashboard modules", () => {
     expect(onDisconnect).toHaveBeenCalledOnce();
   });
 
+  it("nudges a main toward open or closed and shows its photogate", () => {
+    const onNudge = vi.fn();
+    const valves = {
+      lox_main: { status: "closed", moving: false, position: "closed" as const },
+      fuel_main: { status: "closed", moving: false, position: "open" as const },
+    };
+    const { rerender } = render(<MainValveTrim enabled valves={valves} onNudge={onNudge} />);
+
+    expect(screen.getByText("● on flag")).toBeVisible();
+    expect(screen.getByText("○ off flag")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Trim Fuel toward closed" }));
+    expect(onNudge).toHaveBeenCalledWith("fuel_main", "close", 5);
+
+    fireEvent.change(screen.getByLabelText("Steps"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Trim LOx toward open" }));
+    expect(onNudge).toHaveBeenLastCalledWith("lox_main", "open", 20);
+
+    fireEvent.change(screen.getByLabelText("Steps"), { target: { value: "99" } });
+    expect(screen.getByRole("button", { name: "Trim LOx toward open" })).toBeDisabled();
+
+    rerender(<MainValveTrim enabled={false} valves={valves} onNudge={onNudge} />);
+    expect(screen.getByRole("button", { name: "Trim Fuel toward closed" })).toBeDisabled();
+  });
+
   it("starts and stops a CSV recording from the DAQ panel", () => {
     const onToggleRecording = vi.fn();
     const logger = { recording: false, path: null, rows_written: 0, rows_dropped: 0, buffer_depth: 0, error: null };
@@ -115,6 +140,13 @@ describe("Liquids Dashboard modules", () => {
     expect(valve).toHaveAttribute("title", "LOx Main: closed");
     fireEvent.click(valve);
     expect(onToggle).toHaveBeenCalledOnce();
+
+    const { rerender: rerenderValve } = render(<ValveControl label="Fuel Main" open={true} offFlag onToggle={vi.fn()} />);
+    const offFlagValve = screen.getByRole("button", { name: /Fuel Main/i });
+    expect(offFlagValve).toHaveClass("ring-orange-500");
+    expect(offFlagValve).toHaveAttribute("title", "Fuel Main: open (off its photogate: trim it closed)");
+    rerenderValve(<ValveControl label="Fuel Main" open={false} onToggle={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Fuel Main/i })).not.toHaveClass("ring-orange-500");
 
     massFlowHandler.systemUnits = MassFlowUnits.KILOGRAMS_PER_SECOND;
     const { rerender } = render(

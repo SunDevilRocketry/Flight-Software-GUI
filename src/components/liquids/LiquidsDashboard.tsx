@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { CasPane } from "@/components/liquids/CasPane";
 import { DaqBackendStatus } from "@/components/liquids/DaqBackendStatus";
+import { MainValveTrim } from "@/components/liquids/MainValveTrim";
 import { Readings } from "@/components/liquids/Readings";
 import { Sequence } from "@/components/liquids/sequence/Sequence";
 import { ReadingStatus, readingStatusTextClasses } from "@/components/liquids/pid/readingStatus";
@@ -65,7 +66,7 @@ export function LiquidsDashboard() {
   const mockSensorStatusRef = useRef(ReadingStatus.NOMINAL);
   const mockStateAtDaqConnectRef = useRef<EngineState | null>(null);
   const mainValveAnimationTimersRef = useRef<Partial<Record<ValveId, number>>>({});
-  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, startRecording, stopRecording, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
+  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveNormallyOpen, isValveUnwired, logger, nudgeMain, startRecording, stopRecording, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
   const liveSourceReady = isDaqConnected && daqStateReady;
   // Don't send valve commands while the displayed state is old.
   const valveControlsBlocked = liveSourceReady && (!daqState.streaming || daqState.isStale || !daqStatus?.ok || daqStatus.stale);
@@ -93,6 +94,8 @@ export function LiquidsDashboard() {
       const commandedOpen = valveState[id];
       return {
         open: position ? position === "open" : commandedOpen,
+        // Commanded closed and settled, but the photogate is clear: it has lost its zero.
+        offFlag: !commandedOpen && !moving && position === "open",
         moving,
         movementDirection: position === "opening" || position === "closing"
           ? position
@@ -114,6 +117,27 @@ export function LiquidsDashboard() {
   };
   const loxMainPresentation = getMainValvePresentation(ValveId.LoxMain);
   const keroseneMainPresentation = getMainValvePresentation(ValveId.KeroseneMain);
+  const loxMainOffFlag = Boolean(loxMainPresentation.offFlag);
+  const fuelMainOffFlag = Boolean(keroseneMainPresentation.offFlag);
+  const offFlagAlertsRef = useRef<Partial<Record<"LOx Main" | "Fuel Main", Alert>>>({});
+
+  useEffect(() => {
+    const update = (label: "LOx Main" | "Fuel Main", offFlag: boolean) => {
+      const current = offFlagAlertsRef.current[label];
+      if (offFlag && !current) {
+        offFlagAlertsRef.current[label] = new Alert(
+          `${label} off its photogate`,
+          "Commanded closed but the photogate reads clear. Trim it closed in Main valve trim.",
+          AlertPriority.CAUTION,
+        );
+      } else if (!offFlag && current) {
+        current.stop();
+        delete offFlagAlertsRef.current[label];
+      }
+    };
+    update("LOx Main", loxMainOffFlag);
+    update("Fuel Main", fuelMainOffFlag);
+  }, [loxMainOffFlag, fuelMainOffFlag]);
 
   useEffect(() => () => {
     Object.values(mainValveAnimationTimersRef.current).forEach((timer) => {
@@ -359,8 +383,8 @@ export function LiquidsDashboard() {
     mockSensorStatusRef.current = status;
     setEngineState((current) => applyMockSensorStatus(current, status));
   }, [setEngineState]);
-  // Every valve and igniter line de-energised is the safe state.
-  const isSystemSafe = Object.values(valveState).every((open) => !open);
+  // Every valve and igniter line de-energised is the safe state; a normally-open valve is open then.
+  const isSystemSafe = Object.entries(valveState).every(([id, open]) => open === isValveNormallyOpen(Number(id) as ValveId));
   const abortClassName = abortIssued
     ? "border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700"
     : hasWarning
@@ -567,6 +591,7 @@ export function LiquidsDashboard() {
         </div>
         <div className="col-start-1 row-start-1 row-span-2 grid min-h-0 overflow-hidden grid-rows-2">
           <Sequence
+            isActuatorNormallyOpen={(actuatorId) => daqState.valves[actuatorId]?.normallyOpen ?? false}
             daqSequence={sequenceDefinition}
             daqFireState={daqState.sequence.state}
             daqSequenceName={daqState.sequence.name}
@@ -678,6 +703,16 @@ export function LiquidsDashboard() {
                 });
               }}
             />
+            {isDaqConnected && <MainValveTrim
+              enabled={daqStateReady && !daqState.isStale && !daqState.sequence.active}
+              valves={daqState.valves}
+              onNudge={(name, direction, steps) => {
+                void nudgeMain(name, direction, steps).catch((error: unknown) => {
+                  const { message, priority } = describeDaqError(error);
+                  new Alert("Nudge failed", message, priority);
+                });
+              }}
+            />}
           </section>
         </div>
       </div>

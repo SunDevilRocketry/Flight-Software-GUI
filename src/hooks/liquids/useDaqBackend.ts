@@ -40,9 +40,11 @@ export interface UseDaqBackendResult {
   sequenceDefinition: DaqSequenceDefinition | null;
   actuateValve: (id: ValveId, open: boolean) => Promise<boolean>;
   isValveMoving: (id: ValveId) => boolean;
+  isValveNormallyOpen: (id: ValveId) => boolean;
   valvePosition: (id: ValveId) => DaqValveState["position"];
   isValveUnwired: (id: ValveId) => boolean;
   logger: DaqLoggerStatus | null;
+  nudgeMain: (name: string, direction: "open" | "close", steps: number) => Promise<void>;
   startRecording: () => Promise<void>;
   stopRecording: () => Promise<void>;
   baseUrl: string;
@@ -80,7 +82,8 @@ export function useDaqBackend(): UseDaqBackendResult {
     try {
       const response = await daqApi.postActuator(baseUrl, {
         name: actuatorNames[id],
-        state: open ? 1 : 0,
+        // Energise to open, except a normally-open valve, which energising closes.
+        state: open !== (daqState.valves[actuatorNames[id]]?.normallyOpen ?? false) ? 1 : 0,
       });
 
       if (response.status !== 200) {
@@ -101,6 +104,7 @@ export function useDaqBackend(): UseDaqBackendResult {
   };
 
   const isValveMoving = (id: ValveId): boolean => daqState.valves[actuatorNames[id]]?.moving ?? false;
+  const isValveNormallyOpen = (id: ValveId): boolean => daqState.valves[actuatorNames[id]]?.normallyOpen ?? false;
   const valvePosition = (id: ValveId) => daqState.valves[actuatorNames[id]]?.position ?? null;
   const isValveUnwired = (id: ValveId) => status?.unwired_actuators?.includes(actuatorNames[id]) ?? false;
 
@@ -255,9 +259,11 @@ export function useDaqBackend(): UseDaqBackendResult {
     sequenceDefinition,
     actuateValve,
     isValveMoving,
+    isValveNormallyOpen,
     valvePosition,
     isValveUnwired,
     logger,
+    nudgeMain: (name, direction, steps) => daqApi.nudge(baseUrl, name, direction, steps).then(() => undefined),
     // Refresh the logger right away so the button doesn't wait for the next status poll.
     startRecording: () => daqApi.logStart(baseUrl, "manual").then(() => daqApi.getLogger(baseUrl)).then((response) => setLogger(response.data)),
     stopRecording: () => daqApi.logStop(baseUrl).then(() => daqApi.getLogger(baseUrl)).then((response) => setLogger(response.data)),

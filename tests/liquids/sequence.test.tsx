@@ -55,6 +55,15 @@ describe("DAQ sequence utilities", () => {
     ], 0)).toBe("T+00:00.00 OPEN Tank Vent\nT+00:01.00 ARM Igniter\nT+00:02.00 IGNITION OFF");
   });
 
+  it("labels normally-open valves by how they move", () => {
+    const normallyOpen = (id: string) => id === "tank_depress";
+    expect(describeSequenceActions([
+      [0, "tank_depress", 1],
+      [1, "tank_depress", 0],
+      [2, "lox_press", 1],
+    ], 0, normallyOpen)).toBe("T+00:00.00 CLOSE Tank Vent\nT+00:01.00 OPEN Tank Vent\nT+00:02.00 OPEN LOx Pressurization Valve");
+  });
+
   it("rejects malformed sequences or sequences without ignition T+0", () => {
     expect(() => parseDaqSequenceDefinition({ steps: [] })).toThrow("contains no steps");
     expect(() => parseDaqSequenceDefinition({

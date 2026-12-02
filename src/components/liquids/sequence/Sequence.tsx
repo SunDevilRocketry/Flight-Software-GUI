@@ -31,6 +31,8 @@ interface SequenceProps {
   daqSequenceTimeSeconds: number | null;
   isDaqConnected: boolean;
   isDaqSequenceRunning: boolean;
+  /** True for valves that are open with power off (energising closes them). */
+  isActuatorNormallyOpen?: (actuatorId: string) => boolean;
   onMockDataSourceChange: (enabled: boolean) => void;
   onMockSensorStatusChange: (status: ReadingStatus) => void;
   onDaqFire: () => Promise<void>;
@@ -74,6 +76,7 @@ const parseTimer = (value: string) => {
  */
 export function Sequence({
   abortControl,
+  isActuatorNormallyOpen,
   daqSequence,
   daqFireState,
   daqSequenceName,
@@ -398,7 +401,7 @@ export function Sequence({
           {sequenceSteps.map((step, index) => (
             <Step
               key={`${step.name}-${step.start_s}`}
-              action={describeSequenceActions(step.actions, ignitionReferenceSeconds ?? 0)}
+              action={describeSequenceActions(step.actions, ignitionReferenceSeconds ?? 0, isActuatorNormallyOpen)}
               active={index === activeStepIndex}
               disabled={isDaqConnected && isDaqCommandPending}
               elementRef={(element) => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiquidsDashboard } from "@/components/liquids/LiquidsDashboard";
 import { ReadingStatus } from "@/components/liquids/pid/readingStatus";
 import { ValveId } from "@/hooks/liquids/useMockEngine";
-import { alertQueue } from "@/utils/liquids/alert";
+import { alertQueue, alertState, clearAlerts } from "@/utils/liquids/alert";
 
 const abort = vi.fn(() => Promise.resolve());
 const toggleValve = vi.fn();
@@ -77,6 +77,8 @@ vi.mock("@/hooks/liquids/useDaqBackend", () => ({
     isValveUnwired: vi.fn((id: ValveId) => daqConnection.unwired.includes(id)),
     logger: null,
     isValveMoving: vi.fn(() => daqConnection.isMoving),
+    isValveNormallyOpen: vi.fn(() => false),
+    nudgeMain: vi.fn(() => Promise.resolve()),
     valvePosition: vi.fn(() => daqConnection.position),
     sequenceDefinition: ignitionSequence,
     sequenceStart,
@@ -315,6 +317,28 @@ describe("LiquidsDashboard composition", () => {
     rerender(<LiquidsDashboard />);
     expect(valve.querySelector(".valve-opening-fill")).toBeNull();
     expect(valve).toHaveClass("border-emerald-300");
+  });
+
+  it("rings a closed main that is off its photogate and raises a caution until it is back", () => {
+    clearAlerts();
+    while (!alertQueue.isEmpty()) alertQueue.dequeue();
+    daqConnection.isConnected = true;
+    daqConnection.isReady = true;
+    daqConnection.isMoving = false;
+    daqConnection.position = "open";   // commanded closed, photogate clear
+    const { rerender } = render(<LiquidsDashboard />);
+    const valve = screen.getByRole("button", { name: /LOx Main/i });
+
+    expect(valve).toHaveClass("ring-orange-500");
+    const raised: string[] = [];
+    while (!alertQueue.isEmpty()) raised.push(alertQueue.dequeue()?.topLine ?? "");
+    expect(raised).toEqual(expect.arrayContaining(["LOx Main off its photogate", "Fuel Main off its photogate"]));
+    expect(alertState.hasCautionOrWarning()).toBe(true);
+
+    daqConnection.position = "closed";   // trimmed back onto the flag
+    rerender(<LiquidsDashboard />);
+    expect(valve).not.toHaveClass("ring-orange-500");
+    expect(alertState.hasCautionOrWarning()).toBe(false);
   });
 
   it("blocks valve commands while DAQ data is stale", () => {

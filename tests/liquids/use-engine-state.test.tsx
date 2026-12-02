@@ -13,6 +13,17 @@ type EngineStateHookProps = {
 };
 
 describe("engine state source transitions", () => {
+  it("shows a normally-open valve closed when energised and open when not", () => {
+    const daqState = createInitialDaqState();
+    daqState.valves.tank_depress = { status: "open", moving: false, position: null, normallyOpen: true };
+    daqState.valves.fuel_vent = { status: "closed", moving: false, position: null, normallyOpen: true };
+
+    const { result } = renderHook(() => useEngineState(noDataSourceEngineState(), daqState, true));
+
+    expect(result.current.state.actuators.valves[ValveId.TankVent]).toBe(false);
+    expect(result.current.state.actuators.valves[ValveId.KeroseneVent]).toBe(true);
+  });
+
   it("applies DAQ valve state on connect and holds it on disconnect when requested", () => {
     const daqState = createInitialDaqState();
     daqState.valves.lox_main = { status: "open", moving: false, position: null };

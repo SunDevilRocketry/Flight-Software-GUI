@@ -64,6 +64,9 @@ export const daqApi = {
   abort: (baseUrl: string) => axios.post<void>(withRoute(baseUrl, "/abort")),
   safe: (baseUrl: string) => axios.post<{ ok: boolean }>(withRoute(baseUrl, "/deenergize")),
   tare: (baseUrl: string) => axios.post<{ ok: boolean }>(withRoute(baseUrl, "/tare")),
+  /** Moves a main a few steps without changing its open/closed state (re-zero on its photogate). */
+  nudge: (baseUrl: string, name: string, direction: "open" | "close", steps: number) =>
+    axios.post<{ ok: boolean }>(withRoute(baseUrl, "/actuator/nudge"), { name, direction, steps }),
   postActuator: (baseUrl: string, command: ActuatorCommand) =>
     axios.post<{ ok: boolean; name: string; state: 0 | 1 }>(withRoute(baseUrl, "/actuator"), command),
   getStatus: (baseUrl: string) => axios.get<DaqStatus>(withRoute(baseUrl, "/status")),

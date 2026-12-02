@@ -34,6 +34,13 @@ export interface DaqValveState {
   moving: boolean;
   /** Mains only: photogate-based position; null without a photogate. */
   position: "closed" | "opening" | "open" | "closing" | null;
+  /** Open with power off (actuators.yaml normal: open), so energising closes it. */
+  normallyOpen?: boolean;
+}
+
+/** Physically open: energised, unless the valve is normally open (then energising closes it). */
+export function isValveOpen(valve: DaqValveState | undefined): boolean {
+  return (valve?.status.toLowerCase() === "open") !== (valve?.normallyOpen ?? false);
 }
 
 export interface DaqState {
@@ -133,6 +140,7 @@ function parseValves(value: unknown): Record<string, DaqValveState> {
         return [id, {
         status: typeof valve.status === "string" ? valve.status : "unknown",
         moving: parseBoolean(valve.moving),
+        normallyOpen: valve.normal === "open",
         position: (VALVE_POSITIONS as readonly unknown[]).includes(valve.position)
           ? valve.position as DaqValveState["position"]
           : null,
