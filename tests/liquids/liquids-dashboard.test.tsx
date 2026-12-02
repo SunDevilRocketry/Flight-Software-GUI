@@ -54,8 +54,8 @@ const safeValves = {
   [ValveId.TankVent]: true,
   [ValveId.KerosenePressurization]: false,
   [ValveId.KeroseneVent]: true,
-  [ValveId.LoxPurge]: false,
-  [ValveId.KerosenePurge]: false,
+  [ValveId.LoxPurge]: true,
+  [ValveId.KerosenePurge]: true,
   [ValveId.KeroseneMain]: false,
   [ValveId.LoxMain]: false,
 };

@@ -425,7 +425,12 @@ export function LiquidsDashboard() {
     setEngineState((current) => applyMockSensorStatus(current, status));
   }, [setEngineState]);
   const isSystemSafe = Object.entries(valveState).every(([id, open]) => (
-    open === (Number(id) === ValveId.TankVent || Number(id) === ValveId.KeroseneVent)
+    open === (
+      Number(id) === ValveId.TankVent
+      || Number(id) === ValveId.KeroseneVent
+      || Number(id) === ValveId.LoxPurge
+      || Number(id) === ValveId.KerosenePurge
+    )
   ));
   const abortClassName = abortIssued
     ? "border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700"
