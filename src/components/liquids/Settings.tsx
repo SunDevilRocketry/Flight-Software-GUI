@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Settings as SettingsIcon, X } from "lucide-react";
 
 import { ThemeToggle, Toggle } from "@/components/liquids/ThemeToggle";
+import { MainValveTrim, type MainValveId, type NudgeDirection } from "@/components/liquids/MainValveTrim";
 import { ReadingStatus } from "@/components/liquids/pid/readingStatus";
+import type { DaqValveState } from "@/hooks/SSE/sseLiquids";
 import { Alert, AlertPriority, areAlertAuralsMuted, setAlertAuralsMuted } from "@/utils/liquids/alert";
 import {
   AltitudeUnits,
@@ -49,6 +51,9 @@ interface SettingsProps {
   onMockSensorStatusChange: (status: ReadingStatus) => void;
   onDaqUrlChange: (url: string) => void;
   onTare: () => Promise<void>;
+  mainValveTrimEnabled?: boolean;
+  mainValveTrimValves?: Record<string, DaqValveState>;
+  onMainValveNudge?: (name: MainValveId, direction: NudgeDirection, steps: number) => void;
 }
 
 interface UnitSelectProps {
@@ -79,7 +84,7 @@ function UnitSelect({ label, onChange, options, value }: UnitSelectProps) {
  * @param props Settings properties and mock-status callback.
  * @returns The rendered settings control and dialog.
  */
-export function Settings({ daqUrl, onDaqUrlChange, onMockDataSourceChange, onMockSensorStatusChange, onTare }: SettingsProps) {
+export function Settings({ daqUrl, mainValveTrimEnabled = false, mainValveTrimValves = {}, onDaqUrlChange, onMainValveNudge = () => {}, onMockDataSourceChange, onMockSensorStatusChange, onTare }: SettingsProps) {
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>("general");
   const [isAlertsMuted, setIsAlertsMuted] = useState(areAlertAuralsMuted);
@@ -271,6 +276,9 @@ export function Settings({ daqUrl, onDaqUrlChange, onMockDataSourceChange, onMoc
                     >
                       Tare load cells
                     </button>
+                  </div>
+                  <div className="pt-4">
+                    <MainValveTrim enabled={mainValveTrimEnabled} valves={mainValveTrimValves} onNudge={onMainValveNudge} />
                   </div>
                 </div>
               ) : activeCategory === "units" ? (

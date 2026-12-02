@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Settings } from "@/components/liquids/Settings";
+import type { MainValveId, NudgeDirection } from "@/components/liquids/MainValveTrim";
+import type { DaqValveState } from "@/hooks/SSE/sseLiquids";
 import { ReadingStatus } from "@/components/liquids/pid/readingStatus";
 import { Toggle } from "@/components/liquids/ThemeToggle";
 import { Alert, AlertPriority } from "@/utils/liquids/alert";
@@ -38,8 +40,12 @@ interface SequenceProps {
   onMockSensorStatusChange: (status: ReadingStatus) => void;
   onDaqUrlChange: (url: string) => void;
   onTare: () => Promise<void>;
+  mainValveTrimEnabled: boolean;
+  mainValveTrimValves: Record<string, DaqValveState>;
+  onMainValveNudge: (name: MainValveId, direction: NudgeDirection, steps: number) => void;
   onDaqFire: () => Promise<void>;
   onDaqSequenceToggle: () => Promise<void>;
+  onDaqSequenceStop?: () => Promise<void>;
   onDaqSequenceSeekTime: (seconds: number) => Promise<void>;
   onDaqSequenceSeekStep: (name: string) => Promise<void>;
   onSequenceJump: (timeCentiseconds: number) => void;
@@ -91,6 +97,7 @@ export function Sequence({
   mockDataEnabled,
   onDaqFire,
   onDaqSequenceToggle,
+  onDaqSequenceStop,
   onDaqSequenceSeekTime,
   onDaqSequenceSeekStep,
   onMockDataSourceChange,
@@ -99,6 +106,9 @@ export function Sequence({
   onSequenceStateChange,
   onDaqUrlChange,
   onTare,
+  mainValveTrimEnabled,
+  mainValveTrimValves,
+  onMainValveNudge,
   stopSignal,
 }: SequenceProps) {
   const [isRunning, setIsRunning] = useState(false);
@@ -108,6 +118,7 @@ export function Sequence({
   const [daqClockNowMs, setDaqClockNowMs] = useState(0);
   const [isTimerInputDirty, setIsTimerInputDirty] = useState(false);
   const [isAutoFollowEnabled, setIsAutoFollowEnabled] = useState(true);
+  const [isFireEnabled, setIsFireEnabled] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
   const stepRefs = useRef<(HTMLElement | null)[]>([]);
   const autoScrollTargetRef = useRef<number | null>(null);
@@ -130,12 +141,6 @@ export function Sequence({
     : null;
   const activeTimerCentiseconds = streamTimerCentiseconds ?? timerCentiseconds;
   const sequenceIsRunning = !isDaqConnected && mockDataEnabled && isRunning && startedStopSignal === stopSignal;
-  const showPauseIcon = isDaqConnected ? daqFireRunning : sequenceIsRunning;
-  const playButtonLabel = isDaqConnected
-    ? daqAbortRunning ? "Abort running"
-      : daqFireRunning ? "Pause fire"
-        : daqFireState === "paused" ? "Resume fire" : "Start a fire with FIRE"
-    : sequenceIsRunning ? "Pause countdown" : "Start countdown";
 
   useEffect(() => {
     onSequenceStateChange(activeTimerCentiseconds, sequenceIsRunning);
@@ -248,8 +253,26 @@ export function Sequence({
     setIsRunning(true);
   };
 
+  const stopCountdown = () => {
+    if (isDaqConnected) {
+      if (isDaqCommandPending) {
+        return;
+      }
+
+      setIsDaqCommandPending(true);
+      void (onDaqSequenceStop ?? onDaqSequenceToggle)().finally(() => setIsDaqCommandPending(false));
+      return;
+    }
+
+    if (sequenceIsRunning) {
+      setTimerInput(timerValue);
+      setIsTimerInputDirty(false);
+      setIsRunning(false);
+    }
+  };
+
   const fire = () => {
-    if (isDaqCommandPending) {
+    if (!isFireEnabled || isDaqCommandPending) {
       return;
     }
 
@@ -309,7 +332,7 @@ export function Sequence({
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-base-300 p-4">
         <div className="flex min-w-0 items-center gap-5">
-          <Settings daqUrl={daqUrl} onDaqUrlChange={onDaqUrlChange} onMockDataSourceChange={onMockDataSourceChange} onMockSensorStatusChange={onMockSensorStatusChange} onTare={onTare} />
+          <Settings daqUrl={daqUrl} mainValveTrimEnabled={mainValveTrimEnabled} mainValveTrimValves={mainValveTrimValves} onDaqUrlChange={onDaqUrlChange} onMainValveNudge={onMainValveNudge} onMockDataSourceChange={onMockDataSourceChange} onMockSensorStatusChange={onMockSensorStatusChange} onTare={onTare} />
           <input
             className="w-48 border border-base-400 bg-base px-2 py-1 font-mono text-3xl font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current read-only:cursor-default"
             type="text"
@@ -329,34 +352,15 @@ export function Sequence({
           />
         </div>
         <div className="flex items-center gap-2">
-          {isDaqConnected && (
-            <button
-              className="h-9 border-2 border-red-700 bg-red-700 px-3 text-sm font-black tracking-wide text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
-              type="button"
-              title="Start the fire sequence from T=0"
-              disabled={!daqSequence || isDaqCommandPending || isDaqSequenceRunning}
-              onClick={fire}
-            >
-              FIRE
-            </button>
-          )}
           <button
             className="flex size-9 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             type="button"
-            aria-pressed={showPauseIcon}
-            aria-label={playButtonLabel}
-            title={playButtonLabel}
-            disabled={isDaqConnected && !canToggleDaqFire}
-            onClick={toggleCountdown}
+            aria-label="STOP"
+            title="Stop the sequence timer"
+            disabled={isDaqCommandPending}
+            onClick={stopCountdown}
           >
-            {showPauseIcon ? (
-              <span className="flex gap-1" aria-hidden="true">
-                <span className="h-4 w-1.5 bg-current" />
-                <span className="h-4 w-1.5 bg-current" />
-              </span>
-            ) : (
-              <span className="ml-0.5 size-0 border-y-[7px] border-l-[11px] border-y-transparent border-l-current" aria-hidden="true" />
-            )}
+            <span className="size-4 bg-current" aria-hidden="true" />
           </button>
           <button
             className="flex size-9 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
@@ -375,6 +379,29 @@ export function Sequence({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col">
+        {isDaqConnected && (
+          <div className="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-2">
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              Enable FIRE
+              <Toggle checked={isFireEnabled} label="Enable FIRE" onChange={setIsFireEnabled} />
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                className={`border-2 px-3 py-1.5 text-sm font-black tracking-wide text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
+                  daqFireRunning
+                    ? "border-emerald-700 bg-emerald-600 hover:bg-emerald-700"
+                    : "border-red-700 bg-red-700 hover:bg-red-800"
+                }`}
+                type="button"
+                title="Start or restart the fire sequence from T=0"
+                disabled={!isFireEnabled || daqFireRunning || !daqSequence || isDaqCommandPending}
+                onClick={fire}
+              >
+                FIRE
+              </button>
+            </div>
+          </div>
+        )}
         <label className="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-2 text-xs font-semibold">
           Follow active step
           <Toggle

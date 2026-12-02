@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { CasPane } from "@/components/liquids/CasPane";
 import { DaqBackendStatus } from "@/components/liquids/DaqBackendStatus";
-import { MainValveTrim } from "@/components/liquids/MainValveTrim";
 import { Readings } from "@/components/liquids/Readings";
 import { Sequence } from "@/components/liquids/sequence/Sequence";
 import { ReadingStatus, readingStatusTextClasses } from "@/components/liquids/pid/readingStatus";
@@ -67,7 +66,7 @@ export function LiquidsDashboard() {
   const mockSensorStatusRef = useRef(ReadingStatus.NOMINAL);
   const mockStateAtDaqConnectRef = useRef<EngineState | null>(null);
   const mainValveAnimationTimersRef = useRef<Partial<Record<ValveId, number>>>({});
-  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, nudgeMain, startRecording, stopRecording, tare, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
+  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, nudgeMain, tare, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
   const handleDaqUrlChange = (nextUrl: string) => {
     setDaqUrl(nextUrl);
     const savedSettings = JSON.parse(window.localStorage.getItem("sdr-dashboard-settings-v1") ?? "{}");
@@ -126,19 +125,30 @@ export function LiquidsDashboard() {
   const loxMainOffFlag = Boolean(loxMainPresentation.offFlag);
   const fuelMainOffFlag = Boolean(keroseneMainPresentation.offFlag);
   const offFlagAlertsRef = useRef<Partial<Record<"LOx Main" | "Fuel Main", Alert>>>({});
+  const offFlagAlertTimersRef = useRef<Partial<Record<"LOx Main" | "Fuel Main", number>>>({});
 
   useEffect(() => {
     const update = (label: "LOx Main" | "Fuel Main", offFlag: boolean) => {
       const current = offFlagAlertsRef.current[label];
+      const pendingTimer = offFlagAlertTimersRef.current[label];
       if (offFlag && !current) {
-        offFlagAlertsRef.current[label] = new Alert(
-          `${label} off its photogate`,
-          "Commanded closed but the photogate reads clear. Trim it closed in Main valve trim.",
-          AlertPriority.CAUTION,
-        );
+        if (pendingTimer === undefined) {
+          offFlagAlertTimersRef.current[label] = window.setTimeout(() => {
+            delete offFlagAlertTimersRef.current[label];
+            offFlagAlertsRef.current[label] = new Alert(
+              `${label} off its photogate`,
+              "Commanded closed but the photogate reads clear. Trim it closed in Main valve trim.",
+              AlertPriority.WARNING,
+            );
+          }, 400);
+        }
       } else if (!offFlag && current) {
         current.stop();
         delete offFlagAlertsRef.current[label];
+      }
+      if (!offFlag && pendingTimer !== undefined) {
+        window.clearTimeout(pendingTimer);
+        delete offFlagAlertTimersRef.current[label];
       }
     };
     update("LOx Main", loxMainOffFlag);
@@ -147,6 +157,11 @@ export function LiquidsDashboard() {
 
   useEffect(() => () => {
     Object.values(mainValveAnimationTimersRef.current).forEach((timer) => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+    });
+    Object.values(offFlagAlertTimersRef.current).forEach((timer) => {
       if (timer !== undefined) {
         window.clearTimeout(timer);
       }
@@ -336,6 +351,18 @@ export function LiquidsDashboard() {
     }
   };
 
+  const handleDaqSequenceStop = async () => {
+    if (!liveSourceReady || !daqStatus?.ok) {
+      return;
+    }
+
+    try {
+      await sequenceStop();
+    } catch (error: unknown) {
+      alertSequenceFailure("Stop failed", error);
+    }
+  };
+
   const handleDaqFire = async () => {
     if (!liveSourceReady) {
       return;
@@ -354,14 +381,6 @@ export function LiquidsDashboard() {
       await tare();
     } catch (error: unknown) {
       alertSequenceFailure("Tare refused", error);
-    }
-  };
-
-  const handleDaqRecordingToggle = async () => {
-    try {
-      await (logger?.recording ? stopRecording() : startRecording());
-    } catch (error: unknown) {
-      alertSequenceFailure("Recording command failed", error);
     }
   };
 
@@ -628,8 +647,17 @@ export function LiquidsDashboard() {
             onMockSensorStatusChange={handleMockSensorStatusChange}
             onDaqUrlChange={handleDaqUrlChange}
             onTare={handleDaqTare}
+            mainValveTrimEnabled={isDaqConnected && daqStateReady && !daqState.isStale && !daqState.sequence.active}
+            mainValveTrimValves={daqState.valves}
+            onMainValveNudge={(name, direction, steps) => {
+              void nudgeMain(name, direction, steps).catch((error: unknown) => {
+                const { message, priority } = describeDaqError(error);
+                new Alert("Nudge failed", message, priority);
+              });
+            }}
             onDaqFire={handleDaqFire}
             onDaqSequenceToggle={handleDaqSequenceToggle}
+            onDaqSequenceStop={handleDaqSequenceStop}
             onDaqSequenceSeekTime={handleDaqSequenceSeekTime}
             onDaqSequenceSeekStep={handleDaqSequenceSeekStep}
             onSequenceJump={handleSequenceJump}
@@ -719,21 +747,10 @@ export function LiquidsDashboard() {
                 }
               }}
               onDraftUrlChange={handleDaqUrlChange}
-              onToggleRecording={() => void handleDaqRecordingToggle()}
               status={daqStatus}
               daqState={liveSourceReady ? daqState : null}
               logger={logger}
             />
-            {isDaqConnected && <MainValveTrim
-              enabled={daqStateReady && !daqState.isStale && !daqState.sequence.active}
-              valves={daqState.valves}
-              onNudge={(name, direction, steps) => {
-                void nudgeMain(name, direction, steps).catch((error: unknown) => {
-                  const { message, priority } = describeDaqError(error);
-                  new Alert("Nudge failed", message, priority);
-                });
-              }}
-            />}
           </section>
         </div>
       </div>

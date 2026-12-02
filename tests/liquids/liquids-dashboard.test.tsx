@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiquidsDashboard } from "@/components/liquids/LiquidsDashboard";
 import { ReadingStatus } from "@/components/liquids/pid/readingStatus";
 import { ValveId } from "@/hooks/liquids/useMockEngine";
-import { alertQueue, alertState, clearAlerts } from "@/utils/liquids/alert";
+import { AlertPriority, alertQueue, alertState, clearAlerts } from "@/utils/liquids/alert";
 
 const abort = vi.fn(() => Promise.resolve());
 const toggleValve = vi.fn();
@@ -319,7 +319,8 @@ describe("LiquidsDashboard composition", () => {
     expect(valve).toHaveClass("border-emerald-300");
   });
 
-  it("rings a closed main that is off its photogate and raises a caution until it is back", () => {
+  it("debounces an off-photogate main and raises a warning after 400 ms", () => {
+    vi.useFakeTimers();
     clearAlerts();
     while (!alertQueue.isEmpty()) alertQueue.dequeue();
     daqConnection.isConnected = true;
@@ -330,9 +331,26 @@ describe("LiquidsDashboard composition", () => {
     const valve = screen.getByRole("button", { name: /LOx Main/i });
 
     expect(valve).toHaveClass("ring-orange-500");
+    act(() => vi.advanceTimersByTime(399));
+    expect(alertQueue.isEmpty()).toBe(true);
+
+    daqConnection.position = "closed";
+    rerender(<LiquidsDashboard />);
+    act(() => vi.advanceTimersByTime(1));
+    expect(alertQueue.isEmpty()).toBe(true);
+
+    daqConnection.position = "open";
+    rerender(<LiquidsDashboard />);
+    act(() => vi.advanceTimersByTime(400));
     const raised: string[] = [];
-    while (!alertQueue.isEmpty()) raised.push(alertQueue.dequeue()?.topLine ?? "");
+    const priorities: AlertPriority[] = [];
+    while (!alertQueue.isEmpty()) {
+      const alert = alertQueue.dequeue();
+      raised.push(alert?.topLine ?? "");
+      if (alert) priorities.push(alert.priority);
+    }
     expect(raised).toEqual(expect.arrayContaining(["LOx Main off its photogate", "Fuel Main off its photogate"]));
+    expect(priorities).toEqual([AlertPriority.WARNING, AlertPriority.WARNING]);
     expect(alertState.hasCautionOrWarning()).toBe(true);
 
     daqConnection.position = "closed";   // trimmed back onto the flag

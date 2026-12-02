@@ -126,28 +126,23 @@ describe("Liquids Dashboard modules", () => {
     expect(screen.getByRole("button", { name: "Trim Fuel toward closed" })).toBeDisabled();
   });
 
-  it("starts and stops a CSV recording from the DAQ panel", () => {
-    const onToggleRecording = vi.fn();
-    const logger = { recording: false, path: null, rows_written: 0, rows_dropped: 0, buffer_depth: 0, error: null };
-    const panel = (recording: boolean) => (
+  it("reports CSV recording status without a recording control", () => {
+    render(
       <DaqBackendStatus
         baseUrl="http://daq.example"
         connectionFailed={false}
         isConnected
         onConnect={vi.fn()}
         onDisconnect={vi.fn()}
-        onToggleRecording={onToggleRecording}
         status={status}
         daqState={createInitialDaqState()}
-        logger={{ ...logger, recording, path: recording ? "data/manual_1.csv" : null }}
-      />
+        logger={{ recording: true, path: "data/manual_1.csv", rows_written: 0, rows_dropped: 0, buffer_depth: 0, error: null }}
+      />,
     );
 
-    const { rerender } = render(panel(false));
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    rerender(panel(true));
-    fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
-    expect(onToggleRecording).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("manual_1.csv")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Start recording" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop recording" })).toBeNull();
   });
 
   it("RQ.NLFS.00004, RQ.NLFS.00005, RQ.NLFS.00006: exposes valve output state and status-colored readings", () => {

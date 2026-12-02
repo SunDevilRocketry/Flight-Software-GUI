@@ -144,8 +144,9 @@ describe("live sequence display", () => {
     expect(screen.getByRole("textbox", { name: "Sequence timer" })).toHaveValue("T+00:02.00");
   });
 
-  it("drives Play/Pause from the fire state, and FIRE starts immediately", async () => {
+  it("keeps FIRE and STOP as separate actions", async () => {
     const onDaqSequenceToggle = vi.fn(() => Promise.resolve());
+    const onDaqSequenceStop = vi.fn(() => Promise.resolve());
     const onDaqFire = vi.fn(() => Promise.resolve());
     const props = {
       abortControl: <button type="button">ABORT</button>,
@@ -158,6 +159,7 @@ describe("live sequence display", () => {
       mockDataEnabled: false,
       onDaqFire,
       onDaqSequenceToggle,
+      onDaqSequenceStop,
       onDaqSequenceSeekTime: () => Promise.resolve(),
       onDaqSequenceSeekStep: () => Promise.resolve(),
       onMockDataSourceChange: () => undefined,
@@ -168,25 +170,39 @@ describe("live sequence display", () => {
     };
     const { rerender } = render(<Sequence {...props} daqFireState="paused" />);
 
-    const resumeButton = screen.getByRole("button", { name: "Resume fire" });
-    expect(resumeButton).toHaveAttribute("aria-pressed", "false");
-    await act(async () => {
-      fireEvent.click(resumeButton);
-      await Promise.resolve();
-    });
-    expect(onDaqSequenceToggle).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "FIRE" })).toBeEnabled();
+    expect(onDaqSequenceToggle).not.toHaveBeenCalled();
 
     rerender(<Sequence {...props} daqFireState="running" isDaqSequenceRunning />);
-    expect(screen.getByRole("button", { name: "Pause fire" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "FIRE" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "STOP" }));
+      await Promise.resolve();
+    });
+    expect(onDaqSequenceStop).toHaveBeenCalledOnce();
+
+    rerender(<Sequence {...props} daqFireState="running" isDaqSequenceRunning={false} />);
+    expect(screen.getByRole("button", { name: "FIRE" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
 
     rerender(<Sequence {...props} daqFireState="aborted" daqSequenceName="abort" isDaqSequenceRunning />);
-    expect(screen.getByRole("button", { name: "Abort running" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
 
     rerender(<Sequence {...props} daqFireState="idle" />);
-    expect(screen.getByRole("button", { name: "Start a fire with FIRE" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
+    const fireButton = screen.getByRole("button", { name: "FIRE" });
+    const fireToggle = screen.getByRole("switch", { name: "Enable FIRE" });
+    fireEvent.click(fireToggle);
+    expect(fireToggle).toHaveAttribute("aria-checked", "false");
+    expect(fireButton).toBeDisabled();
+    fireEvent.click(fireButton);
+    expect(onDaqFire).not.toHaveBeenCalled();
+    fireEvent.click(fireToggle);
+    expect(fireButton).toBeEnabled();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "FIRE" }));
+      fireEvent.click(fireButton);
       await Promise.resolve();
     });
     expect(onDaqFire).toHaveBeenCalledOnce();
