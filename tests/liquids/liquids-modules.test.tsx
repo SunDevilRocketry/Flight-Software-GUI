@@ -40,6 +40,7 @@ describe("Liquids Dashboard modules", () => {
         isConnected={false}
         onConnect={onConnect}
         onDisconnect={onDisconnect}
+        onToggleRecording={vi.fn()}
         status={null}
         daqState={null}
         logger={null}
@@ -59,6 +60,7 @@ describe("Liquids Dashboard modules", () => {
         isConnected
         onConnect={onConnect}
         onDisconnect={onDisconnect}
+        onToggleRecording={vi.fn()}
         status={status}
         daqState={{
           ...createInitialDaqState(),
@@ -79,6 +81,30 @@ describe("Liquids Dashboard modules", () => {
     expect(screen.getByText("hotfire_1.csv (2 rows dropped)")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(onDisconnect).toHaveBeenCalledOnce();
+  });
+
+  it("starts and stops a CSV recording from the DAQ panel", () => {
+    const onToggleRecording = vi.fn();
+    const logger = { recording: false, path: null, rows_written: 0, rows_dropped: 0, buffer_depth: 0, error: null };
+    const panel = (recording: boolean) => (
+      <DaqBackendStatus
+        baseUrl="http://daq.example"
+        connectionFailed={false}
+        isConnected
+        onConnect={vi.fn()}
+        onDisconnect={vi.fn()}
+        onToggleRecording={onToggleRecording}
+        status={status}
+        daqState={createInitialDaqState()}
+        logger={{ ...logger, recording, path: recording ? "data/manual_1.csv" : null }}
+      />
+    );
+
+    const { rerender } = render(panel(false));
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    rerender(panel(true));
+    fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+    expect(onToggleRecording).toHaveBeenCalledTimes(2);
   });
 
   it("RQ.NLFS.00004, RQ.NLFS.00005, RQ.NLFS.00006: exposes valve output state and status-colored readings", () => {

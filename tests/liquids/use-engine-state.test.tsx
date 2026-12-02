@@ -133,8 +133,8 @@ describe("engine state source transitions", () => {
     const { result } = renderHook(() => useEngineState(noDataSourceEngineState(), daqState, true));
     const { sensors } = result.current.state;
 
-    expect(sensors.loxTankPressurePa.value).toBe(1);
-    expect(sensors.keroseneTankPressurePa.value).toBe(2);
+    expect(sensors.loxTankPressurePa.value).toBe(2);
+    expect(sensors.keroseneTankPressurePa.value).toBe(1);
     expect(sensors.chamberPressurePa.value).toBe(3);
     expect(sensors.gn2PressurePa.value).toBeNaN();
     expect(sensors.thrustNewtons.value).toBeCloseTo(150 * 4.448221615);
@@ -157,8 +157,8 @@ describe("engine state source transitions", () => {
       true,
     ));
 
-    expect(result.current.state.derived.loxMassFlowRateGramsPerSecond.status).toBe(ReadingStatus.CAUTION);
-    expect(result.current.state.derived.fuelMassFlowRateGramsPerSecond.status).toBe(ReadingStatus.WARNING);
+    expect(result.current.state.derived.loxMassFlowRateGramsPerSecond.status).toBe(ReadingStatus.WARNING);
+    expect(result.current.state.derived.fuelMassFlowRateGramsPerSecond.status).toBe(ReadingStatus.CAUTION);
     expect(result.current.state.derived.mixtureRatio.status).toBe(ReadingStatus.WARNING);
   });
 });

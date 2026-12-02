@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Alert, AlertPriority, clearAlerts } from "@/utils/liquids/alert";
 import { daqApi, describeDaqError, type DaqLoggerStatus, type DaqSequenceStatus, type DaqStatus } from "@/utils/liquids/daqApi";
@@ -11,6 +11,7 @@ import { createInitialDaqState, subscribeToLiquidsSse, type DaqState, type DaqVa
 import { ValveId } from "./useMockEngine";
 
 const DEFAULT_DAQ_URL = "http://localhost:8000";
+const noSubscribe = () => () => {};
 const STATUS_POLL_INTERVAL_MS = 1_000;
 
 const actuatorNames: Record<ValveId, string> = {
@@ -42,6 +43,8 @@ export interface UseDaqBackendResult {
   valvePosition: (id: ValveId) => DaqValveState["position"];
   isValveUnwired: (id: ValveId) => boolean;
   logger: DaqLoggerStatus | null;
+  startRecording: () => Promise<void>;
+  stopRecording: () => Promise<void>;
   baseUrl: string;
   connect: (baseUrl: string) => void;
   connectionFailed: boolean;
@@ -55,7 +58,10 @@ export interface UseDaqBackendResult {
 
 /** Manages DAQ connection state and periodic status polling. */
 export function useDaqBackend(): UseDaqBackendResult {
-  const [baseUrl, setBaseUrl] = useState(DEFAULT_DAQ_URL);
+  // Default to the host that served the page, so browsers on the LAN reach the DAQ laptop.
+  const pageDaqUrl = useSyncExternalStore(noSubscribe, () => `http://${window.location.hostname}:8000`, () => DEFAULT_DAQ_URL);
+  const [connectedUrl, setBaseUrl] = useState<string | null>(null);
+  const baseUrl = connectedUrl ?? pageDaqUrl;
   const [isConnected, setIsConnected] = useState(false);
   const [connectionFailed, setConnectionFailed] = useState(false);
   const [status, setStatus] = useState<DaqStatus | null>(null);
@@ -252,6 +258,9 @@ export function useDaqBackend(): UseDaqBackendResult {
     valvePosition,
     isValveUnwired,
     logger,
+    // Refresh the logger right away so the button doesn't wait for the next status poll.
+    startRecording: () => daqApi.logStart(baseUrl, "manual").then(() => daqApi.getLogger(baseUrl)).then((response) => setLogger(response.data)),
+    stopRecording: () => daqApi.logStop(baseUrl).then(() => daqApi.getLogger(baseUrl)).then((response) => setLogger(response.data)),
     baseUrl,
     connect: (nextBaseUrl) => {
       clearAlerts();
