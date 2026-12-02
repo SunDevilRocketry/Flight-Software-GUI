@@ -34,11 +34,15 @@ describe("Liquids Dashboard modules", () => {
   it("RQ.NLFS.00012, RQ.NLFS.00040, RQ.NLFS.00013: manages and reports the LQD-DAQ connection", () => {
     const onConnect = vi.fn();
     const onDisconnect = vi.fn();
-    render(
+    let draftUrl = "http://daq.local";
+    const onDraftUrlChange = vi.fn((url: string) => { draftUrl = url; });
+    const { rerender } = render(
       <DaqBackendStatus
         baseUrl="http://daq.local"
         connectionFailed={false}
+        draftUrl={draftUrl}
         isConnected={false}
+        onDraftUrlChange={onDraftUrlChange}
         onConnect={onConnect}
         onDisconnect={onDisconnect}
         status={null}
@@ -50,6 +54,20 @@ describe("Liquids Dashboard modules", () => {
     expect(screen.getByRole("region", { name: "DAQ API connection" })).toBeVisible();
     expect(screen.getByText("Disconnected")).toBeVisible();
     fireEvent.change(screen.getByLabelText("DAQ URL"), { target: { value: " http://daq.example/ " } });
+    rerender(
+      <DaqBackendStatus
+        baseUrl="http://daq.local"
+        connectionFailed={false}
+        draftUrl={draftUrl}
+        isConnected={false}
+        onDraftUrlChange={onDraftUrlChange}
+        onConnect={onConnect}
+        onDisconnect={onDisconnect}
+        status={null}
+        daqState={null}
+        logger={null}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(onConnect).toHaveBeenCalledWith("http://daq.example/");
 
@@ -57,7 +75,9 @@ describe("Liquids Dashboard modules", () => {
       <DaqBackendStatus
         baseUrl="http://daq.example"
         connectionFailed={false}
+        draftUrl="http://daq.example"
         isConnected
+        onDraftUrlChange={onDraftUrlChange}
         onConnect={onConnect}
         onDisconnect={onDisconnect}
         status={status}
@@ -76,7 +96,7 @@ describe("Liquids Dashboard modules", () => {
     expect(screen.getByText("3 / 0")).toBeVisible();
     expect(screen.getByText("0.40 V (safe_with_ematch)")).toBeVisible();
     expect(screen.getByText("44.5 N·s")).toBeVisible();
-    expect(screen.getByText("Boiling")).toBeVisible();
+    expect(screen.queryByText("LOX boiling")).toBeNull();
     expect(screen.getByText("hotfire_1.csv (2 rows dropped)")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(onDisconnect).toHaveBeenCalledOnce();

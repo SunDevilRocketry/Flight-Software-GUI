@@ -19,11 +19,12 @@ import {
   temperatureHandler,
 } from "@/utils/units/units";
 
-type SettingsCategory = "general" | "units" | "mock";
+type SettingsCategory = "general" | "daq" | "units" | "mock";
 
 interface StoredSettings {
   alertsMuted?: boolean;
   altitudeUnits?: AltitudeUnits;
+  daqUrl?: string;
   darkMode?: boolean;
   forceUnits?: ForceUnits;
   massFlowUnits?: MassFlowUnits;
@@ -37,13 +38,17 @@ const SETTINGS_STORAGE_KEY = "sdr-dashboard-settings-v1";
 
 const categories: { id: SettingsCategory; label: string }[] = [
   { id: "general", label: "General" },
+  { id: "daq", label: "DAQ" },
   { id: "units", label: "Units" },
   { id: "mock", label: "Mock" },
 ];
 
 interface SettingsProps {
+  daqUrl: string;
   onMockDataSourceChange: (enabled: boolean) => void;
   onMockSensorStatusChange: (status: ReadingStatus) => void;
+  onDaqUrlChange: (url: string) => void;
+  onTare: () => Promise<void>;
 }
 
 interface UnitSelectProps {
@@ -74,7 +79,7 @@ function UnitSelect({ label, onChange, options, value }: UnitSelectProps) {
  * @param props Settings properties and mock-status callback.
  * @returns The rendered settings control and dialog.
  */
-export function Settings({ onMockDataSourceChange, onMockSensorStatusChange }: SettingsProps) {
+export function Settings({ daqUrl, onDaqUrlChange, onMockDataSourceChange, onMockSensorStatusChange, onTare }: SettingsProps) {
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>("general");
   const [isAlertsMuted, setIsAlertsMuted] = useState(areAlertAuralsMuted);
@@ -114,6 +119,9 @@ export function Settings({ onMockDataSourceChange, onMockSensorStatusChange }: S
       setIsAlertsMuted(savedSettings.alertsMuted ?? false);
       setMockSensorStatus(savedMockSensorStatus);
       setMockDataEnabled(savedSettings.mockDataEnabled ?? false);
+      if (savedSettings.daqUrl) {
+        onDaqUrlChange(savedSettings.daqUrl);
+      }
       onMockDataSourceChange(savedSettings.mockDataEnabled ?? false);
       onMockSensorStatusChange(savedMockSensorStatus);
       setUnitSettingsVersion((current) => current + 1);
@@ -138,6 +146,7 @@ export function Settings({ onMockDataSourceChange, onMockSensorStatusChange }: S
     const settings: StoredSettings = {
       darkMode,
       alertsMuted: isAlertsMuted,
+      daqUrl,
       pressureUnits: pressureHandler.systemUnits,
       temperatureUnits: temperatureHandler.systemUnits,
       altitudeUnits: altitudeHandler.systemUnits,
@@ -208,7 +217,7 @@ export function Settings({ onMockDataSourceChange, onMockSensorStatusChange }: S
             </nav>
             <div className="flex min-w-0 flex-1 flex-col p-6">
               <div className="flex items-center justify-between pb-6">
-                <h3 className="text-xl font-bold">{activeCategory === "general" ? "General" : activeCategory === "units" ? "Units" : "Mock"}</h3>
+                <h3 className="text-xl font-bold">{activeCategory === "general" ? "General" : activeCategory === "daq" ? "DAQ" : activeCategory === "units" ? "Units" : "Mock"}</h3>
                 <button
                   className="flex size-9 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
                   type="button"
@@ -225,7 +234,7 @@ export function Settings({ onMockDataSourceChange, onMockSensorStatusChange }: S
                     <span className="text-sm font-semibold">Dark Mode</span>
                     <ThemeToggle darkMode={darkMode} onDarkModeChange={updateDarkMode} />
                   </div>
-                  <label className="flex items-center justify-between py-3 text-sm font-semibold">
+                  <label className="flex items-center justify-between border-b border-base-300 py-3 text-sm font-semibold">
                     Mute all alerts
                     <Toggle
                       checked={isAlertsMuted}
@@ -237,6 +246,32 @@ export function Settings({ onMockDataSourceChange, onMockSensorStatusChange }: S
                       }}
                     />
                   </label>
+                </div>
+              ) : activeCategory === "daq" ? (
+                <div>
+                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-sm font-semibold">
+                    DAQ URL
+                    <input
+                      className="h-9 min-w-0 flex-1 border border-base-400 bg-base px-2 font-mono text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                      type="url"
+                      value={daqUrl}
+                      onChange={(event) => {
+                        const nextUrl = event.target.value;
+                        onDaqUrlChange(nextUrl);
+                        saveSettings({ daqUrl: nextUrl });
+                      }}
+                    />
+                  </label>
+                  <div className="flex items-center justify-between gap-4 border-b border-base-300 py-3">
+                    <span className="text-sm font-semibold">Load cells</span>
+                    <button
+                      className="border border-base-400 px-3 py-2 text-sm font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                      type="button"
+                      onClick={() => void onTare()}
+                    >
+                      Tare load cells
+                    </button>
+                  </div>
                 </div>
               ) : activeCategory === "units" ? (
                 <div key={unitSettingsVersion}>

@@ -23,6 +23,7 @@ import { Step } from "./Step";
 
 interface SequenceProps {
   abortControl: ReactNode;
+  daqUrl: string;
   mockDataEnabled: boolean;
   daqSequence: DaqSequenceDefinition | null;
   daqFireState: DaqFireState;
@@ -35,6 +36,8 @@ interface SequenceProps {
   isActuatorNormallyOpen?: (actuatorId: string) => boolean;
   onMockDataSourceChange: (enabled: boolean) => void;
   onMockSensorStatusChange: (status: ReadingStatus) => void;
+  onDaqUrlChange: (url: string) => void;
+  onTare: () => Promise<void>;
   onDaqFire: () => Promise<void>;
   onDaqSequenceToggle: () => Promise<void>;
   onDaqSequenceSeekTime: (seconds: number) => Promise<void>;
@@ -77,6 +80,7 @@ const parseTimer = (value: string) => {
 export function Sequence({
   abortControl,
   isActuatorNormallyOpen,
+  daqUrl,
   daqSequence,
   daqFireState,
   daqSequenceName,
@@ -93,6 +97,8 @@ export function Sequence({
   onMockSensorStatusChange,
   onSequenceJump,
   onSequenceStateChange,
+  onDaqUrlChange,
+  onTare,
   stopSignal,
 }: SequenceProps) {
   const [isRunning, setIsRunning] = useState(false);
@@ -243,7 +249,7 @@ export function Sequence({
   };
 
   const fire = () => {
-    if (isDaqCommandPending || !window.confirm("Start the fire sequence from T=0?")) {
+    if (isDaqCommandPending) {
       return;
     }
 
@@ -303,7 +309,7 @@ export function Sequence({
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-base-300 p-4">
         <div className="flex min-w-0 items-center gap-5">
-          <Settings onMockDataSourceChange={onMockDataSourceChange} onMockSensorStatusChange={onMockSensorStatusChange} />
+          <Settings daqUrl={daqUrl} onDaqUrlChange={onDaqUrlChange} onMockDataSourceChange={onMockDataSourceChange} onMockSensorStatusChange={onMockSensorStatusChange} onTare={onTare} />
           <input
             className="w-48 border border-base-400 bg-base px-2 py-1 font-mono text-3xl font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current read-only:cursor-default"
             type="text"

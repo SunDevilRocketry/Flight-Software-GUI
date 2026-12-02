@@ -71,6 +71,7 @@ export function useDaqBackend(): UseDaqBackendResult {
   const backendWarningRef = useRef<Alert | null>(null);
   const staleWarningRef = useRef<Alert | null>(null);
   const sequenceWarningRef = useRef<Alert | null>(null);
+  const loxBoilingWarningRef = useRef<Alert | null>(null);
   const hasEstablishedConnectionRef = useRef(false);
   const isPollingRef = useRef(false);
 
@@ -116,6 +117,18 @@ export function useDaqBackend(): UseDaqBackendResult {
         if (isCurrent) {
           setDaqState(nextState);
           setDaqStateReady(true);
+          if (nextState.derived.lox_boiling_advisory === true) {
+            if (!loxBoilingWarningRef.current) {
+              loxBoilingWarningRef.current = new Alert(
+                "LOX boiling advisory",
+                "LOX is boiling.",
+                AlertPriority.CAUTION,
+              );
+            }
+          } else {
+            loxBoilingWarningRef.current?.stop();
+            loxBoilingWarningRef.current = null;
+          }
         }
       },
     });
@@ -240,6 +253,8 @@ export function useDaqBackend(): UseDaqBackendResult {
       resolveWarning(staleWarningRef);
       sequenceWarningRef.current?.stop();
       sequenceWarningRef.current = null;
+      loxBoilingWarningRef.current?.stop();
+      loxBoilingWarningRef.current = null;
     };
   }, [baseUrl, isConnected]);
 

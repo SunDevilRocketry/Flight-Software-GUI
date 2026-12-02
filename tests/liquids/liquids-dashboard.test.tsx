@@ -51,9 +51,9 @@ const sensors = {
 };
 const safeValves = {
   [ValveId.LoxPressurization]: false,
-  [ValveId.TankVent]: false,
+  [ValveId.TankVent]: true,
   [ValveId.KerosenePressurization]: false,
-  [ValveId.KeroseneVent]: false,
+  [ValveId.KeroseneVent]: true,
   [ValveId.LoxPurge]: false,
   [ValveId.KerosenePurge]: false,
   [ValveId.KeroseneMain]: false,

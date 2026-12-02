@@ -47,7 +47,9 @@ describe("CAS and dashboard settings", () => {
   it("RQ.NLFS.00035, RQ.NLFS.00036, RQ.NLFS.00037, RQ.NLFS.00038: exposes configurable units, theme, and alert audio", async () => {
     const onMockDataSourceChange = vi.fn();
     const onMockSensorStatusChange = vi.fn();
-    render(<Settings onMockDataSourceChange={onMockDataSourceChange} onMockSensorStatusChange={onMockSensorStatusChange} />);
+    const onDaqUrlChange = vi.fn();
+    const onTare = vi.fn(() => Promise.resolve());
+    render(<Settings daqUrl="http://localhost:8000" onDaqUrlChange={onDaqUrlChange} onMockDataSourceChange={onMockDataSourceChange} onMockSensorStatusChange={onMockSensorStatusChange} onTare={onTare} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Open dashboard options" }));
     expect(screen.getByRole("dialog")).toBeVisible();
@@ -56,6 +58,10 @@ describe("CAS and dashboard settings", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Mute all alerts" }));
     expect(document.documentElement).toHaveClass("dark");
     expect(areAlertAuralsMuted()).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "DAQ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tare load cells" }));
+    expect(onTare).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getByRole("button", { name: "Units" }));
     fireEvent.change(screen.getByLabelText("Pressure units"), { target: { value: String(PressureUnits.PASCALS) } });

@@ -71,6 +71,8 @@ export const daqApi = {
     axios.post<{ ok: boolean; name: string; state: 0 | 1 }>(withRoute(baseUrl, "/actuator"), command),
   getStatus: (baseUrl: string) => axios.get<DaqStatus>(withRoute(baseUrl, "/status")),
   getLogger: (baseUrl: string) => axios.get<DaqLoggerStatus>(withRoute(baseUrl, "/logger")),
+  logStart: (baseUrl: string, mode: string) => axios.post<void>(withRoute(baseUrl, "/logger/start"), { mode }),
+  logStop: (baseUrl: string) => axios.post<void>(withRoute(baseUrl, "/logger/stop")),
   getSequence: (baseUrl: string) => axios.get<unknown>(withRoute(baseUrl, "/sequence")),
   /** Starts the fire autosequence from T=0. Refused (409) if already active. */
   fire: (baseUrl: string) => axios.post<{ ok: boolean; sequence: string }>(withRoute(baseUrl, "/fire")),

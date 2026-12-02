@@ -10,9 +10,12 @@ import { forceHandler } from "@/utils/units/units";
 interface DaqBackendStatusProps {
   baseUrl: string;
   connectionFailed: boolean;
+  draftUrl: string;
   isConnected: boolean;
+  onDraftUrlChange: (url: string) => void;
   onConnect: (baseUrl: string) => void;
   onDisconnect: () => void;
+  onToggleRecording?: () => void;
   status: DaqStatus | null;
   daqState: DaqState | null;
   logger: DaqLoggerStatus | null;
@@ -22,8 +25,7 @@ interface DaqBackendStatusProps {
  * @param props DAQ connection state, status, and connection callbacks.
  * @returns The rendered DAQ status panel.
  */
-export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnected, logger, onConnect, onDisconnect, status }: DaqBackendStatusProps) {
-  const [draftUrl, setDraftUrl] = useState(baseUrl);
+export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, draftUrl, isConnected, logger, onConnect, onDisconnect, onDraftUrlChange, onToggleRecording, status }: DaqBackendStatusProps) {
   const connectionLabel = !isConnected ? "Disconnected" : connectionFailed ? "Connection failed" : status?.ok ? "Connected" : "Connecting";
   const connectionClasses = !isConnected
     ? "text-base-500"
@@ -37,7 +39,6 @@ export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnec
 
   const ignSense = daqState?.sensors.ign_sense;
   const impulseLbfS = daqState?.derived.total_impulse_lbf_s;
-  const boiling = daqState?.derived.lox_boiling_advisory;
   const recordingProblem = Boolean(logger && (logger.rows_dropped > 0 || logger.error));
 
   const connect = () => {
@@ -64,7 +65,7 @@ export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnec
             type="url"
             readOnly={isConnected}
             value={isConnected ? baseUrl : draftUrl}
-            onChange={(event) => setDraftUrl(event.target.value)}
+            onChange={(event) => onDraftUrlChange(event.target.value)}
           />
         </label>
         {isConnected && (
@@ -85,6 +86,15 @@ export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnec
             Connect
           </button>
         )}
+        {isConnected && onToggleRecording && (
+          <button
+            className="h-9 border border-base-400 px-3 text-xs font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            type="button"
+            onClick={onToggleRecording}
+          >
+            {logger?.recording ? "Stop recording" : "Start recording"}
+          </button>
+        )}
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
         <dt className="text-base-500">Stream</dt>
@@ -102,10 +112,6 @@ export function DaqBackendStatus({ baseUrl, connectionFailed, daqState, isConnec
         <dd className="font-semibold">
           {/* LQD-DAQ sends lbf*s; shown in the selected force unit. */}
           {typeof impulseLbfS === "number" ? `${forceHandler.getDisplayString(impulseLbfS * 4.448221615)}·s` : "--"}
-        </dd>
-        <dt className="text-base-500">LOX boiling</dt>
-        <dd className={`font-semibold ${boiling === true ? "text-orange-500" : ""}`}>
-          {boiling === true ? "Boiling" : boiling === false ? "No" : "--"}
         </dd>
         <dt className="text-base-500">Recording</dt>
         <dd className={`break-all font-semibold ${recordingProblem ? "text-orange-500" : ""}`}>

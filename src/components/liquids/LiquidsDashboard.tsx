@@ -61,12 +61,18 @@ export function LiquidsDashboard() {
   const [mainValveMovementDirections, setMainValveMovementDirections] = useState<Partial<Record<ValveId, "opening" | "closing">>>({});
   const [mainValveTargetStates, setMainValveTargetStates] = useState<Partial<Record<ValveId, boolean>>>({});
   const [abortIssued, setAbortIssued] = useState(false);
+  const [daqUrl, setDaqUrl] = useState("http://localhost:8000");
   const [resumeDifferences, setResumeDifferences] = useState<DaqResumeDifference[] | null>(null);
   const [mockDataEnabled, setMockDataEnabled] = useState(false);
   const mockSensorStatusRef = useRef(ReadingStatus.NOMINAL);
   const mockStateAtDaqConnectRef = useRef<EngineState | null>(null);
   const mainValveAnimationTimersRef = useRef<Partial<Record<ValveId, number>>>({});
-  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, startRecording, stopRecording, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
+  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, nudgeMain, startRecording, stopRecording, tare, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
+  const handleDaqUrlChange = (nextUrl: string) => {
+    setDaqUrl(nextUrl);
+    const savedSettings = JSON.parse(window.localStorage.getItem("sdr-dashboard-settings-v1") ?? "{}");
+    window.localStorage.setItem("sdr-dashboard-settings-v1", JSON.stringify({ ...savedSettings, daqUrl: nextUrl }));
+  };
   const liveSourceReady = isDaqConnected && daqStateReady;
   // Don't send valve commands while the displayed state is old.
   const valveControlsBlocked = liveSourceReady && (!daqState.streaming || daqState.isStale || !daqStatus?.ok || daqStatus.stale);
@@ -343,6 +349,22 @@ export function LiquidsDashboard() {
     }
   };
 
+  const handleDaqTare = async () => {
+    try {
+      await tare();
+    } catch (error: unknown) {
+      alertSequenceFailure("Tare refused", error);
+    }
+  };
+
+  const handleDaqRecordingToggle = async () => {
+    try {
+      await (logger?.recording ? stopRecording() : startRecording());
+    } catch (error: unknown) {
+      alertSequenceFailure("Recording command failed", error);
+    }
+  };
+
   const handleDaqSequenceSeekTime = async (seconds: number) => {
     if (!liveSourceReady) {
       return;
@@ -383,8 +405,9 @@ export function LiquidsDashboard() {
     mockSensorStatusRef.current = status;
     setEngineState((current) => applyMockSensorStatus(current, status));
   }, [setEngineState]);
-  // Every valve and igniter line de-energised is the safe state; a normally-open valve is open then.
-  const isSystemSafe = Object.entries(valveState).every(([id, open]) => open === isValveNormallyOpen(Number(id) as ValveId));
+  const isSystemSafe = Object.entries(valveState).every(([id, open]) => (
+    open === (Number(id) === ValveId.TankVent || Number(id) === ValveId.KeroseneVent)
+  ));
   const abortClassName = abortIssued
     ? "border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700"
     : hasWarning
@@ -593,6 +616,7 @@ export function LiquidsDashboard() {
           <Sequence
             isActuatorNormallyOpen={(actuatorId) => daqState.valves[actuatorId]?.normallyOpen ?? false}
             daqSequence={sequenceDefinition}
+            daqUrl={daqUrl}
             daqFireState={daqState.sequence.state}
             daqSequenceName={daqState.sequence.name}
             daqSequenceReceivedAtMs={daqState.receivedAtMs}
@@ -602,6 +626,8 @@ export function LiquidsDashboard() {
             mockDataEnabled={mockDataEnabled}
             onMockDataSourceChange={setMockDataEnabled}
             onMockSensorStatusChange={handleMockSensorStatusChange}
+            onDaqUrlChange={handleDaqUrlChange}
+            onTare={handleDaqTare}
             onDaqFire={handleDaqFire}
             onDaqSequenceToggle={handleDaqSequenceToggle}
             onDaqSequenceSeekTime={handleDaqSequenceSeekTime}
@@ -676,6 +702,7 @@ export function LiquidsDashboard() {
             <DaqBackendStatus
               baseUrl={baseUrl}
               connectionFailed={connectionFailed}
+              draftUrl={daqUrl}
               isConnected={isDaqConnected}
               onConnect={(nextBaseUrl) => {
                 clearAllMainValveAnimations();
@@ -691,6 +718,8 @@ export function LiquidsDashboard() {
                   setEngineState(mockStateAtDisconnect);
                 }
               }}
+              onDraftUrlChange={handleDaqUrlChange}
+              onToggleRecording={() => void handleDaqRecordingToggle()}
               status={daqStatus}
               daqState={liveSourceReady ? daqState : null}
               logger={logger}

@@ -144,7 +144,7 @@ describe("live sequence display", () => {
     expect(screen.getByRole("textbox", { name: "Sequence timer" })).toHaveValue("T+00:02.00");
   });
 
-  it("drives Play/Pause from the fire state, and FIRE confirms before starting", async () => {
+  it("drives Play/Pause from the fire state, and FIRE starts immediately", async () => {
     const onDaqSequenceToggle = vi.fn(() => Promise.resolve());
     const onDaqFire = vi.fn(() => Promise.resolve());
     const props = {
@@ -185,15 +185,11 @@ describe("live sequence display", () => {
 
     rerender(<Sequence {...props} daqFireState="idle" />);
     expect(screen.getByRole("button", { name: "Start a fire with FIRE" })).toBeDisabled();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole("button", { name: "FIRE" }));
-    expect(onDaqFire).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "FIRE" }));
       await Promise.resolve();
     });
     expect(onDaqFire).toHaveBeenCalledOnce();
-    confirm.mockRestore();
   });
 
   it("interpolates the live timer between SSE time samples", () => {
