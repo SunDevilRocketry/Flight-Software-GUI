@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-
 import type { DaqState } from "@/hooks/SSE/sseLiquids";
 import type { DaqLoggerStatus, DaqStatus } from "@/utils/liquids/daqApi";
 import { formatSignificantFigures } from "@/utils/units/significantFigures";

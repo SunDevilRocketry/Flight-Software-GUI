@@ -113,7 +113,6 @@ describe("live sequence display", () => {
       abortControl: <button type="button">ABORT</button>,
       daqSequence: null,
       daqFireState: "idle" as const,
-      daqSequenceName: null,
       onDaqFire: () => Promise.resolve(),
       daqSequenceReceivedAtMs: 0,
       daqSequenceTimeSeconds: null,
@@ -164,7 +163,6 @@ describe("live sequence display", () => {
       abortControl: <button type="button">ABORT</button>,
       daqSequence: null,
       daqFireState: "idle" as const,
-      daqSequenceName: null,
       onDaqFire: () => Promise.resolve(),
       daqSequenceReceivedAtMs: 0,
       daqSequenceTimeSeconds: null,
@@ -200,7 +198,6 @@ describe("live sequence display", () => {
       abortControl: <button type="button">ABORT</button>,
       daqSequence: null,
       daqFireState: "idle" as const,
-      daqSequenceName: null,
       onDaqFire: () => Promise.resolve(),
       daqSequenceReceivedAtMs: 0,
       daqSequenceTimeSeconds: null,
@@ -244,7 +241,6 @@ describe("live sequence display", () => {
         abortControl={<button type="button">ABORT</button>}
         daqSequence={sequence}
         daqFireState="paused"
-        daqSequenceName="fire"
         onDaqFire={() => Promise.resolve()}
         daqSequenceReceivedAtMs={0}
         daqSequenceTimeSeconds={26.25}
@@ -281,7 +277,6 @@ describe("live sequence display", () => {
         abortControl={<button type="button">ABORT</button>}
         daqSequence={sequence}
         daqFireState="paused"
-        daqSequenceName="fire"
         onDaqFire={() => Promise.resolve()}
         daqSequenceReceivedAtMs={0}
         daqSequenceTimeSeconds={27}
@@ -316,7 +311,6 @@ describe("live sequence display", () => {
       abortControl: <button type="button">ABORT</button>,
       daqSequence: parseDaqSequenceDefinition({ steps: [{ name: "Ignition", actions: [[1, "ignition_fire", 1]] }] }),
       activeSequenceFilename,
-      daqSequenceName: "fire",
       daqSequenceReceivedAtMs: 0,
       daqSequenceTimeSeconds: null,
       isDaqConnected: true,
@@ -356,7 +350,7 @@ describe("live sequence display", () => {
     expect(screen.getByRole("button", { name: "FIRE" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
 
-    rerender(<Sequence {...props} daqFireState="aborted" daqSequenceName="abort" isDaqSequenceRunning />);
+    rerender(<Sequence {...props} daqFireState="aborted" isDaqSequenceRunning />);
     expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
 
     rerender(<Sequence {...props} daqFireState="idle" />);
@@ -383,7 +377,6 @@ describe("live sequence display", () => {
       abortControl: <button type="button">ABORT</button>,
       daqSequence: null,
       daqFireState: "running" as const,
-      daqSequenceName: "fire",
       onDaqFire: () => Promise.resolve(),
       daqSequenceReceivedAtMs: 0,
       daqSequenceTimeSeconds: 26.25,
@@ -424,7 +417,6 @@ describe("live sequence display", () => {
       abortControl: <button type="button">ABORT</button>,
       daqSequence: sequence,
       daqFireState: "paused" as const,
-      daqSequenceName: "fire",
       onDaqFire: () => Promise.resolve(),
       daqSequenceReceivedAtMs: 0,
       daqSequenceTimeSeconds: 26,

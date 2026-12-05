@@ -32,7 +32,6 @@ interface SequenceProps {
   daqSequence: DaqSequenceDefinition | null;
   activeSequenceFilename?: string | null;
   daqFireState: DaqFireState;
-  daqSequenceName: string | null;
   daqSequenceReceivedAtMs: number;
   daqSequenceTimeSeconds: number | null;
   isDaqConnected: boolean;
@@ -58,6 +57,7 @@ interface SequenceProps {
 }
 
 const initialTimerCentiseconds = mockSequenceInitialTimeCentiseconds;
+const noopDaqUrlChange = () => undefined;
 
 /** Parses the sequence timer format and returns centiseconds when valid.
  * @param value Timer text entered by the user.
@@ -94,7 +94,6 @@ export function Sequence({
   daqSequence,
   activeSequenceFilename = null,
   daqFireState,
-  daqSequenceName,
   daqSequenceReceivedAtMs,
   daqSequenceTimeSeconds,
   isDaqConnected,
@@ -110,7 +109,7 @@ export function Sequence({
   onMockSensorStatusChange,
   onSequenceJump,
   onSequenceStateChange,
-  onDaqUrlChange = () => {},
+  onDaqUrlChange = noopDaqUrlChange,
   onTare = () => Promise.resolve(),
   mainValveTrimEnabled = false,
   mainValveTrimValves = {},
@@ -130,19 +129,21 @@ export function Sequence({
   const [sequenceList, setSequenceList] = useState<DaqSequenceOption[]>([]);
   const [sequenceListError, setSequenceListError] = useState<string | null>(null);
   const [selectedSequence, setSelectedSequence] = useState<string | null>(null);
-  const [isActiveSequenceNameLoading, setIsActiveSequenceNameLoading] = useState(false);
+  const [activeSequenceNameLoadedFor, setActiveSequenceNameLoadedFor] = useState<string | null>(null);
+  const [activeSequenceNameErrorFor, setActiveSequenceNameErrorFor] = useState<string | null>(null);
   const sequenceListRequestIdRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const stepRefs = useRef<(HTMLElement | null)[]>([]);
   const autoScrollTargetRef = useRef<number | null>(null);
-  const [startedStopSignal, setStartedStopSignal] = useState(stopSignal);
+  const [startedStopSignal] = useState(stopSignal);
   const sequence = isDaqConnected ? daqSequence : mockDataEnabled ? mockLiquidSequence : null;
   const activeSequenceOption = sequenceList.find(({ filename }) => filename === activeSequenceFilename);
   const activeSequenceDisplayName = !activeSequenceFilename
     ? "Unknown sequence"
     : activeSequenceOption
       ? activeSequenceOption.name?.trim() || "Unnamed sequence"
-      : isActiveSequenceNameLoading
+      : activeSequenceNameLoadedFor !== activeSequenceFilename
+        && activeSequenceNameErrorFor !== activeSequenceFilename
         ? "Loading sequence name…"
         : "Sequence name unavailable";
   const sequenceReferenceSeconds = sequence ? getSequenceReferenceSeconds(sequence) : null;
@@ -151,8 +152,6 @@ export function Sequence({
     : Math.round(sequenceReferenceSeconds * 100);
   const sequenceSteps = sequence?.steps ?? [];
   const daqFireRunning = daqFireState === "running";
-  const daqAbortRunning = isDaqSequenceRunning && daqSequenceName === "abort";
-  const canToggleDaqFire = !isDaqCommandPending && !daqAbortRunning && (daqFireRunning || daqFireState === "paused");
   const daqElapsedSeconds = daqSequenceTimeSeconds !== null
     && daqFireRunning
     ? daqSequenceTimeSeconds + Math.max(0, daqClockNowMs - daqSequenceReceivedAtMs) / 1_000
@@ -198,22 +197,17 @@ export function Sequence({
     }
 
     let isCurrent = true;
-    setIsActiveSequenceNameLoading(true);
-    setSequenceListError(null);
     void daqApi.getSequenceList(daqUrl)
       .then((response) => {
         if (isCurrent) {
           setSequenceList(response.data.sequences);
+          setActiveSequenceNameLoadedFor(activeSequenceFilename);
+          setActiveSequenceNameErrorFor(null);
         }
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (isCurrent) {
-          setSequenceListError(error instanceof Error ? error.message : "Unable to load sequence names.");
-        }
-      })
-      .finally(() => {
-        if (isCurrent) {
-          setIsActiveSequenceNameLoading(false);
+          setActiveSequenceNameErrorFor(activeSequenceFilename);
         }
       });
 
@@ -280,28 +274,6 @@ export function Sequence({
     setTimerCentiseconds(nextTimerCentiseconds);
     setTimerInput(formatSequenceTime(parsedTimer));
     setIsTimerInputDirty(false);
-  };
-
-  const toggleCountdown = () => {
-    if (isDaqConnected) {
-      if (!canToggleDaqFire) {
-        return;
-      }
-
-      setIsDaqCommandPending(true);
-      void onDaqSequenceToggle().finally(() => setIsDaqCommandPending(false));
-      return;
-    }
-
-    if (sequenceIsRunning) {
-      setTimerInput(timerValue);
-      setIsTimerInputDirty(false);
-      setIsRunning(false);
-      return;
-    }
-
-    setStartedStopSignal(stopSignal);
-    setIsRunning(true);
   };
 
   const stopCountdown = () => {
