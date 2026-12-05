@@ -36,7 +36,9 @@ export interface UseDaqBackendResult {
   sequenceStop: () => Promise<DaqSequenceStatus>;
   sequenceSeekTime: (seconds: number) => Promise<DaqSequenceStatus>;
   sequenceSeekStep: (name: string) => Promise<DaqSequenceStatus>;
+  selectSequence: (filename: string) => Promise<void>;
   sequenceDefinition: DaqSequenceDefinition | null;
+  activeSequenceFilename: string | null;
   actuateValve: (id: ValveId, open: boolean) => Promise<boolean>;
   isValveMoving: (id: ValveId) => boolean;
   isValveNormallyOpen: (id: ValveId) => boolean;
@@ -67,6 +69,7 @@ export function useDaqBackend(): UseDaqBackendResult {
   const [daqState, setDaqState] = useState(createInitialDaqState);
   const [daqStateReady, setDaqStateReady] = useState(false);
   const [sequenceDefinition, setSequenceDefinition] = useState<DaqSequenceDefinition | null>(null);
+  const [activeSequenceFilename, setActiveSequenceFilename] = useState<string | null>(null);
   const [dataSourceVersion, setDataSourceVersion] = useState(0);
   const backendWarningRef = useRef<Alert | null>(null);
   const staleWarningRef = useRef<Alert | null>(null);
@@ -74,6 +77,7 @@ export function useDaqBackend(): UseDaqBackendResult {
   const loxBoilingWarningRef = useRef<Alert | null>(null);
   const hasEstablishedConnectionRef = useRef(false);
   const isPollingRef = useRef(false);
+  const sequenceDefinitionRequestIdRef = useRef(0);
 
   const actuateValve = async (id: ValveId, open: boolean): Promise<boolean> => {
     try {
@@ -112,6 +116,33 @@ export function useDaqBackend(): UseDaqBackendResult {
 
     let isCurrent = true;
     hasEstablishedConnectionRef.current = false;
+    const loadSequenceDefinition = () => {
+      const requestId = ++sequenceDefinitionRequestIdRef.current;
+      void daqApi.getSequence(baseUrl)
+        .then((response) => {
+          if (!isCurrent || requestId !== sequenceDefinitionRequestIdRef.current) {
+            return;
+          }
+
+          setSequenceDefinition(parseDaqSequenceDefinition(response.data));
+          sequenceWarningRef.current?.stop();
+          sequenceWarningRef.current = null;
+        })
+        .catch((error: unknown) => {
+          if (!isCurrent || requestId !== sequenceDefinitionRequestIdRef.current) {
+            return;
+          }
+
+          setSequenceDefinition(null);
+          const detail = error instanceof Error ? error.message : "Unable to retrieve the DAQ sequence.";
+          sequenceWarningRef.current?.stop();
+          sequenceWarningRef.current = new Alert(
+            "DAQ sequence unavailable",
+            detail,
+            AlertPriority.CAUTION,
+          );
+        });
+    };
     const unsubscribe = subscribeToLiquidsSse(baseUrl, {
       onSystemState: (nextState) => {
         if (isCurrent) {
@@ -131,32 +162,14 @@ export function useDaqBackend(): UseDaqBackendResult {
           }
         }
       },
+      onSequenceChanged: (filename) => {
+        if (isCurrent) {
+          setActiveSequenceFilename(filename);
+          setSequenceDefinition(null);
+          loadSequenceDefinition();
+        }
+      },
     });
-
-    void daqApi.getSequence(baseUrl)
-      .then((response) => {
-        if (!isCurrent) {
-          return;
-        }
-
-        setSequenceDefinition(parseDaqSequenceDefinition(response.data));
-        sequenceWarningRef.current?.stop();
-        sequenceWarningRef.current = null;
-      })
-      .catch((error: unknown) => {
-        if (!isCurrent) {
-          return;
-        }
-
-        setSequenceDefinition(null);
-        const detail = error instanceof Error ? error.message : "Unable to retrieve the DAQ sequence.";
-        sequenceWarningRef.current?.stop();
-        sequenceWarningRef.current = new Alert(
-          "DAQ sequence unavailable",
-          detail,
-          AlertPriority.CAUTION,
-        );
-      });
 
     const resolveWarning = (warningRef: React.MutableRefObject<Alert | null>) => {
       warningRef.current?.stop();
@@ -267,7 +280,23 @@ export function useDaqBackend(): UseDaqBackendResult {
     sequenceStop: () => daqApi.sequenceStop(baseUrl).then((response) => response.data),
     sequenceSeekTime: (seconds) => daqApi.sequenceTime(baseUrl, seconds).then((response) => response.data),
     sequenceSeekStep: (name) => daqApi.sequenceStep(baseUrl, name).then((response) => response.data),
+    selectSequence: async (filename) => {
+      const previousSequence = sequenceDefinition;
+      const previousFilename = activeSequenceFilename;
+      const requestId = ++sequenceDefinitionRequestIdRef.current;
+      setSequenceDefinition(null);
+      try {
+        await daqApi.selectSequence(baseUrl, filename);
+      } catch (error: unknown) {
+        if (requestId === sequenceDefinitionRequestIdRef.current) {
+          setSequenceDefinition(previousSequence);
+          setActiveSequenceFilename(previousFilename);
+        }
+        throw error;
+      }
+    },
     sequenceDefinition,
+    activeSequenceFilename,
     actuateValve,
     isValveMoving,
     isValveNormallyOpen,
@@ -286,6 +315,7 @@ export function useDaqBackend(): UseDaqBackendResult {
       setConnectionFailed(false);
       setStatus(null);
       setSequenceDefinition(null);
+      setActiveSequenceFilename(null);
       setConnectionFailed(false);
       setDaqState(createInitialDaqState());
       setDaqStateReady(false);
@@ -296,6 +326,7 @@ export function useDaqBackend(): UseDaqBackendResult {
       setDataSourceVersion((version) => version + 1);
       setStatus(null);
       setSequenceDefinition(null);
+      setActiveSequenceFilename(null);
       setDaqState(createInitialDaqState());
       setDaqStateReady(false);
       setIsConnected(false);
