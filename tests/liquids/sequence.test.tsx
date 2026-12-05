@@ -2,11 +2,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Sequence } from "@/components/liquids/sequence/Sequence";
+import { AlertPriority, alertQueue, clearAlerts } from "@/utils/liquids/alert";
+import { daqApi } from "@/utils/liquids/daqApi";
 import {
   actuatorNameToDisplayName,
   daqSecondsToGuiCentiseconds,
   describeSequenceActions,
-  getIgnitionReferenceSeconds,
+  getSequenceReferenceSeconds,
   guiCentisecondsToDaqSeconds,
   parseDaqSequenceDefinition,
 } from "@/utils/liquids/sequence";
@@ -21,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   if (scrollToDescriptor) {
     Object.defineProperty(HTMLElement.prototype, "scrollTo", scrollToDescriptor);
   } else {
@@ -29,17 +32,44 @@ afterEach(() => {
 });
 
 describe("DAQ sequence utilities", () => {
-  it("derives the step start from its earliest action and finds ignition T+0", () => {
+  it("derives step starts and places T+0 at the second main valve opening", () => {
     const sequence = parseDaqSequenceDefinition({
       steps: [
         { name: "Ignition", start_s: 99, actions: [[25, "ignition_fire", 1]] },
-        { name: "Open main", start_s: 99, actions: [[26.2, "fuel_main", 1], [26, "lox_main", 1]] },
+        {
+          name: "Open main",
+          start_s: 99,
+          actions: [
+            [26.2, "fuel_main", 1],
+            [26, "lox_main", 1],
+            [30, "lox_main", 0],
+            [31, "fuel_main", 0],
+          ],
+        },
       ],
     });
 
     expect(sequence.steps.map(({ start_s }) => start_s)).toEqual([25, 26]);
-    expect(getIgnitionReferenceSeconds(sequence)).toBe(25);
-    expect(daqSecondsToGuiCentiseconds(26, 25)).toBe(100);
+    expect(getSequenceReferenceSeconds(sequence)).toBe(26.2);
+    expect(daqSecondsToGuiCentiseconds(27, 26.2)).toBe(80);
+  });
+
+  it("uses the first step as T+0 when the two-main-valve cycle is incomplete", () => {
+    const sequence = parseDaqSequenceDefinition({
+      steps: [
+        { name: "LOx main", actions: [[5, "lox_main", 1]] },
+        { name: "Ignition", actions: [[10, "ignition_fire", 1]] },
+      ],
+    });
+    const mainValvesNeverClose = parseDaqSequenceDefinition({
+      steps: [
+        { name: "LOx main", actions: [[5, "lox_main", 1]] },
+        { name: "Fuel main", actions: [[6, "fuel_main", 1]] },
+      ],
+    });
+
+    expect(getSequenceReferenceSeconds(sequence)).toBe(5);
+    expect(getSequenceReferenceSeconds(mainValvesNeverClose)).toBe(5);
   });
 
   it("converts GUI time back to DAQ time", () => {
@@ -64,16 +94,143 @@ describe("DAQ sequence utilities", () => {
     ], 0, normallyOpen)).toBe("T+00:00.00 CLOSE Tank Vent\nT+00:01.00 OPEN Tank Vent\nT+00:02.00 OPEN LOx Pressurization Valve");
   });
 
-  it("rejects malformed sequences or sequences without ignition T+0", () => {
+  it("rejects malformed sequences", () => {
     expect(() => parseDaqSequenceDefinition({ steps: [] })).toThrow("contains no steps");
-    expect(() => parseDaqSequenceDefinition({
-      steps: [{ name: "No ignition", actions: [[0, "lox_main", 1]] }],
-    })).toThrow('no "ignition_fire" action with state 1');
   });
 });
 
 describe("live sequence display", () => {
-  it("shows ignition-relative step times and follows the DAQ stream timer", async () => {
+  it("loads and selects a fire sequence from the selector panel", async () => {
+    const sequences = [
+      { filename: "fire-v2", name: "Fire Test V2" },
+      { filename: "fire-default", name: null },
+    ];
+    vi.spyOn(daqApi, "getSequenceList").mockResolvedValue({
+      data: { sequences },
+    } as Awaited<ReturnType<typeof daqApi.getSequenceList>>);
+    const onDaqSequenceSelect = vi.fn(() => Promise.resolve());
+    const props = {
+      abortControl: <button type="button">ABORT</button>,
+      daqSequence: null,
+      daqFireState: "idle" as const,
+      daqSequenceName: null,
+      onDaqFire: () => Promise.resolve(),
+      daqSequenceReceivedAtMs: 0,
+      daqSequenceTimeSeconds: null,
+      isDaqConnected: true,
+      isDaqSequenceRunning: false,
+      mockDataEnabled: false,
+      onDaqSequenceSelect,
+      onDaqSequenceToggle: () => Promise.resolve(),
+      onDaqSequenceSeekTime: () => Promise.resolve(),
+      onDaqSequenceSeekStep: () => Promise.resolve(),
+      onMockDataSourceChange: () => undefined,
+      onMockSensorStatusChange: () => undefined,
+      onSequenceJump: () => undefined,
+      onSequenceStateChange: () => undefined,
+      stopSignal: 0,
+    };
+
+    render(<Sequence {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open sequence selector" }));
+
+    expect(screen.getByRole("button", { name: "Close sequence selector" }))
+      .toHaveClass("bg-cyan-400/20");
+    expect(screen.getByRole("button", { name: "Confirm sequence" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "FIRE" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Enable FIRE" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Follow active step" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "STOP" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "ABORT" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Fire Test V2 fire-v2" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "fire-default" })).toBeVisible();
+    const selectedOption = screen.getByRole("button", { name: "Fire Test V2 fire-v2" });
+    fireEvent.click(selectedOption);
+    expect(selectedOption).toHaveAttribute("aria-pressed", "true");
+    expect(selectedOption).toHaveClass("bg-cyan-400/20");
+    expect(screen.getByRole("button", { name: "Confirm sequence" })).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm sequence" }));
+      await Promise.resolve();
+    });
+
+    expect(onDaqSequenceSelect).toHaveBeenCalledWith("fire-v2");
+    expect(screen.queryByRole("region", { name: "Select fire sequence" })).not.toBeInTheDocument();
+  });
+
+  it("can close the selector from its menu button while the sequence list is loading", () => {
+    vi.spyOn(daqApi, "getSequenceList").mockReturnValue(new Promise(() => {}));
+    const props = {
+      abortControl: <button type="button">ABORT</button>,
+      daqSequence: null,
+      daqFireState: "idle" as const,
+      daqSequenceName: null,
+      onDaqFire: () => Promise.resolve(),
+      daqSequenceReceivedAtMs: 0,
+      daqSequenceTimeSeconds: null,
+      isDaqConnected: true,
+      isDaqSequenceRunning: false,
+      mockDataEnabled: false,
+      onDaqSequenceSelect: () => Promise.resolve(),
+      onDaqSequenceToggle: () => Promise.resolve(),
+      onDaqSequenceSeekTime: () => Promise.resolve(),
+      onDaqSequenceSeekStep: () => Promise.resolve(),
+      onMockDataSourceChange: () => undefined,
+      onMockSensorStatusChange: () => undefined,
+      onSequenceJump: () => undefined,
+      onSequenceStateChange: () => undefined,
+      stopSignal: 0,
+    };
+
+    render(<Sequence {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open sequence selector" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading sequences");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close sequence selector" }));
+    expect(screen.queryByRole("region", { name: "Select fire sequence" })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Follow active step" })).toBeVisible();
+  });
+
+  it("raises a caution alert when the selected sequence change fails", async () => {
+    clearAlerts();
+    vi.spyOn(daqApi, "getSequenceList").mockResolvedValue({
+      data: { sequences: [{ filename: "short_fire", name: "Short Fire" }] },
+    } as Awaited<ReturnType<typeof daqApi.getSequenceList>>);
+    const props = {
+      abortControl: <button type="button">ABORT</button>,
+      daqSequence: null,
+      daqFireState: "idle" as const,
+      daqSequenceName: null,
+      onDaqFire: () => Promise.resolve(),
+      daqSequenceReceivedAtMs: 0,
+      daqSequenceTimeSeconds: null,
+      isDaqConnected: true,
+      isDaqSequenceRunning: false,
+      mockDataEnabled: false,
+      onDaqSequenceSelect: () => Promise.reject(new Error("Sequence change refused")),
+      onDaqSequenceToggle: () => Promise.resolve(),
+      onDaqSequenceSeekTime: () => Promise.resolve(),
+      onDaqSequenceSeekStep: () => Promise.resolve(),
+      onMockDataSourceChange: () => undefined,
+      onMockSensorStatusChange: () => undefined,
+      onSequenceJump: () => undefined,
+      onSequenceStateChange: () => undefined,
+      stopSignal: 0,
+    };
+
+    render(<Sequence {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open sequence selector" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Short Fire short_fire" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm sequence" }));
+      await Promise.resolve();
+    });
+
+    expect(alertQueue.toArray().at(-1)?.priority).toBe(AlertPriority.CAUTION);
+    clearAlerts();
+  });
+
+  it("shows sequence-relative step times and follows the DAQ stream timer", async () => {
     const sequence = parseDaqSequenceDefinition({
       steps: [
         { name: "Ignition", actions: [[25, "ignition_fire", 1]] },
@@ -94,6 +251,7 @@ describe("live sequence display", () => {
         isDaqConnected
         isDaqSequenceRunning={false}
         mockDataEnabled={false}
+        onDaqSequenceSelect={() => Promise.resolve()}
         onDaqSequenceToggle={() => Promise.resolve()}
         onDaqSequenceSeekTime={() => Promise.resolve()}
         onDaqSequenceSeekStep={onDaqSequenceSeekStep}
@@ -130,6 +288,7 @@ describe("live sequence display", () => {
         isDaqConnected
         isDaqSequenceRunning={false}
         mockDataEnabled={false}
+        onDaqSequenceSelect={() => Promise.resolve()}
         onDaqSequenceToggle={() => Promise.resolve()}
         onDaqSequenceSeekTime={() => Promise.resolve()}
         onDaqSequenceSeekStep={() => Promise.resolve()}
@@ -148,9 +307,15 @@ describe("live sequence display", () => {
     const onDaqSequenceToggle = vi.fn(() => Promise.resolve());
     const onDaqSequenceStop = vi.fn(() => Promise.resolve());
     const onDaqFire = vi.fn(() => Promise.resolve());
+    const activeSequenceFilename = "really_long_sequence_name_for_truncation";
+    const activeSequenceDisplayName = "Fire sequence display name that should truncate";
+    vi.spyOn(daqApi, "getSequenceList").mockResolvedValue({
+      data: { sequences: [{ filename: activeSequenceFilename, name: activeSequenceDisplayName }] },
+    } as Awaited<ReturnType<typeof daqApi.getSequenceList>>);
     const props = {
       abortControl: <button type="button">ABORT</button>,
       daqSequence: parseDaqSequenceDefinition({ steps: [{ name: "Ignition", actions: [[1, "ignition_fire", 1]] }] }),
+      activeSequenceFilename,
       daqSequenceName: "fire",
       daqSequenceReceivedAtMs: 0,
       daqSequenceTimeSeconds: null,
@@ -158,6 +323,7 @@ describe("live sequence display", () => {
       isDaqSequenceRunning: false,
       mockDataEnabled: false,
       onDaqFire,
+      onDaqSequenceSelect: () => Promise.resolve(),
       onDaqSequenceToggle,
       onDaqSequenceStop,
       onDaqSequenceSeekTime: () => Promise.resolve(),
@@ -172,6 +338,9 @@ describe("live sequence display", () => {
 
     expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "FIRE" })).toBeEnabled();
+    const sequenceName = await screen.findByText(activeSequenceDisplayName);
+    expect(sequenceName).toHaveClass("truncate");
+    expect(sequenceName).toHaveAttribute("title", activeSequenceDisplayName);
     expect(onDaqSequenceToggle).not.toHaveBeenCalled();
 
     rerender(<Sequence {...props} daqFireState="running" isDaqSequenceRunning />);
@@ -222,6 +391,7 @@ describe("live sequence display", () => {
       isDaqSequenceRunning: true,
       mockDataEnabled: false,
       onDaqSequenceToggle: () => Promise.resolve(),
+      onDaqSequenceSelect: () => Promise.resolve(),
       onDaqSequenceSeekTime: () => Promise.resolve(),
       onDaqSequenceSeekStep: () => Promise.resolve(),
       onMockDataSourceChange: () => undefined,
@@ -262,6 +432,7 @@ describe("live sequence display", () => {
       isDaqSequenceRunning: false,
       mockDataEnabled: false,
       onDaqSequenceToggle: () => Promise.resolve(),
+      onDaqSequenceSelect: () => Promise.resolve(),
       onDaqSequenceSeekTime,
       onDaqSequenceSeekStep: () => Promise.resolve(),
       onMockDataSourceChange: () => undefined,

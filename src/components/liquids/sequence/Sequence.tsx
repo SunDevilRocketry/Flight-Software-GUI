@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { LoaderCircle } from "lucide-react";
 
 import { Settings } from "@/components/liquids/Settings";
 import type { MainValveId, NudgeDirection } from "@/components/liquids/MainValveTrim";
@@ -9,13 +10,14 @@ import type { DaqValveState } from "@/hooks/SSE/sseLiquids";
 import { ReadingStatus } from "@/components/liquids/pid/readingStatus";
 import { Toggle } from "@/components/liquids/ThemeToggle";
 import { Alert, AlertPriority } from "@/utils/liquids/alert";
+import { daqApi, describeDaqError, type DaqSequenceOption } from "@/utils/liquids/daqApi";
 import type { DaqFireState } from "@/hooks/SSE/sseLiquids";
 import { mockLiquidSequence, mockSequenceInitialTimeCentiseconds } from "@/hooks/liquids/useMockEngine";
 import {
   daqSecondsToGuiCentiseconds,
   describeSequenceActions,
   formatSequenceTime,
-  getIgnitionReferenceSeconds,
+  getSequenceReferenceSeconds,
   guiCentisecondsToDaqSeconds,
   type DaqSequenceDefinition,
   type DaqSequenceStep,
@@ -28,6 +30,7 @@ interface SequenceProps {
   daqUrl?: string;
   mockDataEnabled: boolean;
   daqSequence: DaqSequenceDefinition | null;
+  activeSequenceFilename?: string | null;
   daqFireState: DaqFireState;
   daqSequenceName: string | null;
   daqSequenceReceivedAtMs: number;
@@ -44,6 +47,7 @@ interface SequenceProps {
   mainValveTrimValves?: Record<string, DaqValveState>;
   onMainValveNudge?: (name: MainValveId, direction: NudgeDirection, steps: number) => void;
   onDaqFire: () => Promise<void>;
+  onDaqSequenceSelect: (filename: string) => Promise<void>;
   onDaqSequenceToggle: () => Promise<void>;
   onDaqSequenceStop?: () => Promise<void>;
   onDaqSequenceSeekTime: (seconds: number) => Promise<void>;
@@ -88,6 +92,7 @@ export function Sequence({
   isActuatorNormallyOpen,
   daqUrl = "http://localhost:8000",
   daqSequence,
+  activeSequenceFilename = null,
   daqFireState,
   daqSequenceName,
   daqSequenceReceivedAtMs,
@@ -96,6 +101,7 @@ export function Sequence({
   isDaqSequenceRunning,
   mockDataEnabled,
   onDaqFire,
+  onDaqSequenceSelect,
   onDaqSequenceToggle,
   onDaqSequenceStop,
   onDaqSequenceSeekTime,
@@ -119,15 +125,30 @@ export function Sequence({
   const [isTimerInputDirty, setIsTimerInputDirty] = useState(false);
   const [isAutoFollowEnabled, setIsAutoFollowEnabled] = useState(true);
   const [isFireEnabled, setIsFireEnabled] = useState(true);
+  const [isSequenceSelectorOpen, setIsSequenceSelectorOpen] = useState(false);
+  const [isSequenceListLoading, setIsSequenceListLoading] = useState(false);
+  const [sequenceList, setSequenceList] = useState<DaqSequenceOption[]>([]);
+  const [sequenceListError, setSequenceListError] = useState<string | null>(null);
+  const [selectedSequence, setSelectedSequence] = useState<string | null>(null);
+  const [isActiveSequenceNameLoading, setIsActiveSequenceNameLoading] = useState(false);
+  const sequenceListRequestIdRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const stepRefs = useRef<(HTMLElement | null)[]>([]);
   const autoScrollTargetRef = useRef<number | null>(null);
   const [startedStopSignal, setStartedStopSignal] = useState(stopSignal);
   const sequence = isDaqConnected ? daqSequence : mockDataEnabled ? mockLiquidSequence : null;
-  const ignitionReferenceSeconds = sequence ? getIgnitionReferenceSeconds(sequence) : null;
-  const ignitionReferenceCentiseconds = ignitionReferenceSeconds === null
+  const activeSequenceOption = sequenceList.find(({ filename }) => filename === activeSequenceFilename);
+  const activeSequenceDisplayName = !activeSequenceFilename
+    ? "Unknown sequence"
+    : activeSequenceOption
+      ? activeSequenceOption.name?.trim() || "Unnamed sequence"
+      : isActiveSequenceNameLoading
+        ? "Loading sequence name…"
+        : "Sequence name unavailable";
+  const sequenceReferenceSeconds = sequence ? getSequenceReferenceSeconds(sequence) : null;
+  const sequenceReferenceCentiseconds = sequenceReferenceSeconds === null
     ? 0
-    : Math.round(ignitionReferenceSeconds * 100);
+    : Math.round(sequenceReferenceSeconds * 100);
   const sequenceSteps = sequence?.steps ?? [];
   const daqFireRunning = daqFireState === "running";
   const daqAbortRunning = isDaqSequenceRunning && daqSequenceName === "abort";
@@ -171,9 +192,39 @@ export function Sequence({
     return () => window.clearInterval(interval);
   }, [sequenceIsRunning]);
 
+  useEffect(() => {
+    if (!activeSequenceFilename) {
+      return;
+    }
+
+    let isCurrent = true;
+    setIsActiveSequenceNameLoading(true);
+    setSequenceListError(null);
+    void daqApi.getSequenceList(daqUrl)
+      .then((response) => {
+        if (isCurrent) {
+          setSequenceList(response.data.sequences);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) {
+          setSequenceListError(error instanceof Error ? error.message : "Unable to load sequence names.");
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsActiveSequenceNameLoading(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [activeSequenceFilename, daqUrl]);
+
   const timerValue = isDaqConnected && streamTimerCentiseconds === null
     ? "T+--:--.--"
-    : formatSequenceTime(activeTimerCentiseconds - ignitionReferenceCentiseconds);
+    : formatSequenceTime(activeTimerCentiseconds - sequenceReferenceCentiseconds);
   const displayedTimer = isTimerInputDirty ? timerInput : timerValue;
   const activeStepIndex = sequenceSteps.reduce(
     (activeIndex, step, index) => (
@@ -216,7 +267,7 @@ export function Sequence({
     }
 
     const nextTimerCentiseconds = Math.round(
-      guiCentisecondsToDaqSeconds(parsedTimer, ignitionReferenceCentiseconds / 100) * 100,
+      guiCentisecondsToDaqSeconds(parsedTimer, sequenceReferenceCentiseconds / 100) * 100,
     );
     if (isDaqConnected) {
       setIsDaqCommandPending(true);
@@ -293,7 +344,7 @@ export function Sequence({
 
     const startTimeCentiseconds = Math.round(step.start_s * 100);
     setTimerCentiseconds(startTimeCentiseconds);
-    setTimerInput(formatSequenceTime(startTimeCentiseconds - ignitionReferenceCentiseconds));
+    setTimerInput(formatSequenceTime(startTimeCentiseconds - sequenceReferenceCentiseconds));
     setIsTimerInputDirty(false);
     onSequenceJump(startTimeCentiseconds);
   };
@@ -317,17 +368,62 @@ export function Sequence({
     setIsAutoFollowEnabled(false);
   };
 
-  const announceSequenceInfo = () => {
-    new Alert(
-      "Sequence settings disabled",
-      "The settings menu for sequencing does not provide any functionality at this time. ",
-      AlertPriority.INFO,
-    );
+  const openSequenceSelector = async () => {
+    setIsSequenceSelectorOpen(true);
+    setIsSequenceListLoading(true);
+    setSequenceList([]);
+    setSequenceListError(null);
+    setSelectedSequence(null);
+    const requestId = ++sequenceListRequestIdRef.current;
+
+    try {
+      const response = await daqApi.getSequenceList(daqUrl);
+      if (requestId === sequenceListRequestIdRef.current) {
+        setSequenceList(response.data.sequences);
+      }
+    } catch (error: unknown) {
+      if (requestId === sequenceListRequestIdRef.current) {
+        setSequenceListError(error instanceof Error ? error.message : "Unable to load sequences.");
+      }
+    } finally {
+      if (requestId === sequenceListRequestIdRef.current) {
+        setIsSequenceListLoading(false);
+      }
+    }
+  };
+
+  const toggleSequenceSelector = () => {
+    if (isSequenceSelectorOpen) {
+      sequenceListRequestIdRef.current += 1;
+      setIsSequenceSelectorOpen(false);
+      setIsSequenceListLoading(false);
+      return;
+    }
+
+    void openSequenceSelector();
+  };
+
+  const confirmSequenceSelection = async () => {
+    if (!selectedSequence || isDaqCommandPending) {
+      return;
+    }
+
+    setIsSequenceSelectorOpen(false);
+    sequenceListRequestIdRef.current += 1;
+    setIsDaqCommandPending(true);
+    try {
+      await onDaqSequenceSelect(selectedSequence);
+    } catch (error: unknown) {
+      const { message } = describeDaqError(error);
+      new Alert("Sequence selection failed", message, AlertPriority.CAUTION);
+    } finally {
+      setIsDaqCommandPending(false);
+    }
   };
 
   return (
     <section
-      className="flex h-full min-h-0 flex-col overflow-hidden border border-base-300 bg-base-100 shadow-lg"
+      className="relative flex h-full min-h-0 flex-col overflow-hidden border border-base-300 bg-base-100 shadow-lg"
       aria-label="Sequence controller"
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-base-300 p-4">
@@ -363,11 +459,18 @@ export function Sequence({
             <span className="size-4 bg-current" aria-hidden="true" />
           </button>
           <button
-            className="flex size-9 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            className={`flex size-9 items-center justify-center border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
+              isSequenceSelectorOpen
+                ? "border-base-400 bg-cyan-400/20 dark:bg-cyan-300/15"
+                : "border-base-400 hover:bg-base-200"
+            }`}
             type="button"
-            aria-label="Sequence information"
-            title="Sequence information"
-            onClick={announceSequenceInfo}
+            aria-label={isSequenceSelectorOpen ? "Close sequence selector" : "Open sequence selector"}
+            aria-controls="sequence-selector"
+            aria-expanded={isSequenceSelectorOpen}
+            title={isSequenceSelectorOpen ? "Close sequence selector" : "Select a fire sequence"}
+            disabled={!isDaqConnected || isDaqCommandPending}
+            onClick={toggleSequenceSelector}
           >
             <span className="flex flex-col gap-1" aria-hidden="true">
               <span className="h-0.5 w-4 bg-current" />
@@ -378,78 +481,142 @@ export function Sequence({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        {isDaqConnected && (
-          <div className="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-2">
-            <label className="flex items-center gap-2 text-xs font-semibold">
-              Enable FIRE
-              <Toggle checked={isFireEnabled} label="Enable FIRE" onChange={setIsFireEnabled} />
-            </label>
-            <div className="flex items-center gap-2">
+      {isSequenceSelectorOpen ? (
+        <div id="sequence-selector" className="flex min-h-0 flex-1 flex-col" role="region" aria-label="Select fire sequence">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
+            <p className="min-w-0 truncate text-sm font-semibold" aria-live="polite">
+              Selected sequence:{" "}
+              {selectedSequence
+                ? sequenceList.find(({ filename }) => filename === selectedSequence)?.name || selectedSequence
+                : "None"}
+            </p>
+            <button
+              className="shrink-0 border border-base-400 px-4 py-2 font-semibold transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+              type="button"
+              disabled={!selectedSequence || isSequenceListLoading || isDaqCommandPending}
+              onClick={() => void confirmSequenceSelection()}
+            >
+              Confirm sequence
+            </button>
+          </div>
+          <div className="themed-scrollbar min-h-0 flex-1 overflow-y-auto p-2" aria-live="polite">
+            {isSequenceListLoading && (
+              <div className="flex items-center justify-center gap-2 p-6 text-sm text-base-500" role="status">
+                <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                Loading sequences…
+              </div>
+            )}
+            {sequenceListError && (
+              <p className="p-4 text-sm text-red-700 dark:text-red-300" role="alert">
+                Unable to load sequences: {sequenceListError}
+              </p>
+            )}
+            {!isSequenceListLoading && !sequenceListError && sequenceList.length === 0 && (
+              <p className="p-4 text-sm text-base-500">No sequences available.</p>
+            )}
+            {!isSequenceListLoading && sequenceList.map((sequenceOption) => (
               <button
-                className={`border-2 px-3 py-1.5 text-sm font-black tracking-wide text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
-                  daqFireRunning
-                    ? "border-emerald-700 bg-emerald-600 hover:bg-emerald-700"
-                    : "border-red-700 bg-red-700 hover:bg-red-800"
+                key={sequenceOption.filename}
+                className={`mb-1 flex w-full flex-col border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-current ${
+                  selectedSequence === sequenceOption.filename
+                    ? "border-base-300 bg-cyan-400/20 dark:bg-cyan-300/15"
+                    : "border-base-300 hover:bg-base-200"
                 }`}
                 type="button"
-                title="Start or restart the fire sequence from T=0"
-                disabled={!isFireEnabled || daqFireRunning || !daqSequence || isDaqCommandPending}
-                onClick={fire}
+                aria-pressed={selectedSequence === sequenceOption.filename}
+                onClick={() => setSelectedSequence(sequenceOption.filename)}
               >
-                FIRE
+                <span className="font-semibold">{sequenceOption.name || sequenceOption.filename}</span>
+                {sequenceOption.name && sequenceOption.name !== sequenceOption.filename && (
+                  <span className="text-xs text-base-500">{sequenceOption.filename}</span>
+                )}
               </button>
-            </div>
+            ))}
           </div>
-        )}
-        <label className="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-2 text-xs font-semibold">
-          Follow active step
-          <Toggle
-            checked={isAutoFollowEnabled}
-            label="Follow active step"
-            onChange={setIsAutoFollowEnabled}
-          />
-        </label>
-        <div
-          ref={listRef}
-          className="themed-scrollbar relative min-h-0 flex-1 overflow-y-auto"
-          tabIndex={0}
-          onScroll={disableAutoFollowOnManualScroll}
-          onWheel={disableAutoFollow}
-          onTouchMove={disableAutoFollow}
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) {
-              disableAutoFollow();
-            }
-          }}
-          onKeyDown={(event) => {
-            if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) {
-              disableAutoFollow();
-            }
-          }}
-        >
-          {isDaqConnected && !daqSequence && (
-            <p className="p-4 text-sm text-base-500" role="status">Loading DAQ sequence…</p>
-          )}
-          {sequenceSteps.map((step, index) => (
-            <Step
-              key={`${step.name}-${step.start_s}`}
-              action={describeSequenceActions(step.actions, ignitionReferenceSeconds ?? 0, isActuatorNormallyOpen)}
-              active={index === activeStepIndex}
-              disabled={isDaqConnected && isDaqCommandPending}
-              elementRef={(element) => {
-                stepRefs.current[index] = element;
-              }}
-              name={step.name}
-              startTime={formatSequenceTime(daqSecondsToGuiCentiseconds(
-                step.start_s,
-                ignitionReferenceSeconds ?? 0,
-              ))}
-              onJump={() => jumpToStep(step)}
-            />
-          ))}
         </div>
-      </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {isDaqConnected && (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-base-300 px-4 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <span
+                  className="max-w-48 min-w-0 truncate text-xs font-semibold"
+                  title={activeSequenceDisplayName}
+                >
+                  {activeSequenceDisplayName}
+                </span>
+                <span className="h-5 w-px shrink-0 bg-base-300" aria-hidden="true" />
+                <label className="flex shrink-0 items-center gap-2 text-xs font-semibold">
+                  Enable FIRE
+                  <Toggle checked={isFireEnabled} label="Enable FIRE" onChange={setIsFireEnabled} />
+                </label>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  className={`border-2 px-3 py-1.5 text-sm font-black tracking-wide text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
+                    daqFireRunning
+                      ? "border-emerald-700 bg-emerald-600 hover:bg-emerald-700"
+                      : "border-red-700 bg-red-700 hover:bg-red-800"
+                  }`}
+                  type="button"
+                  title="Start or restart the fire sequence from T=0"
+                  disabled={!isFireEnabled || daqFireRunning || !daqSequence || isDaqCommandPending}
+                  onClick={fire}
+                >
+                  FIRE
+                </button>
+              </div>
+            </div>
+          )}
+          <label className="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-2 text-xs font-semibold">
+            Follow active step
+            <Toggle
+              checked={isAutoFollowEnabled}
+              label="Follow active step"
+              onChange={setIsAutoFollowEnabled}
+            />
+          </label>
+          <div
+            ref={listRef}
+            className="themed-scrollbar relative min-h-0 flex-1 overflow-y-auto"
+            tabIndex={0}
+            onScroll={disableAutoFollowOnManualScroll}
+            onWheel={disableAutoFollow}
+            onTouchMove={disableAutoFollow}
+            onPointerDown={(event) => {
+              if (event.target === event.currentTarget) {
+                disableAutoFollow();
+              }
+            }}
+            onKeyDown={(event) => {
+              if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) {
+                disableAutoFollow();
+              }
+            }}
+          >
+            {isDaqConnected && !daqSequence && (
+              <p className="p-4 text-sm text-base-500" role="status">Loading DAQ sequence…</p>
+            )}
+            {sequenceSteps.map((step, index) => (
+              <Step
+                key={`${step.name}-${step.start_s}`}
+                action={describeSequenceActions(step.actions, sequenceReferenceSeconds ?? 0, isActuatorNormallyOpen)}
+                active={index === activeStepIndex}
+                disabled={isDaqConnected && isDaqCommandPending}
+                elementRef={(element) => {
+                  stepRefs.current[index] = element;
+                }}
+                name={step.name}
+                startTime={formatSequenceTime(daqSecondsToGuiCentiseconds(
+                  step.start_s,
+                  sequenceReferenceSeconds ?? 0,
+                ))}
+                onJump={() => jumpToStep(step)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <footer className="shrink-0 border-t border-base-300 p-4">{abortControl}</footer>
     </section>

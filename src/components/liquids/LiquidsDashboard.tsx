@@ -66,7 +66,7 @@ export function LiquidsDashboard() {
   const mockSensorStatusRef = useRef(ReadingStatus.NOMINAL);
   const mockStateAtDaqConnectRef = useRef<EngineState | null>(null);
   const mainValveAnimationTimersRef = useRef<Partial<Record<ValveId, number>>>({});
-  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, nudgeMain, tare, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
+  const { abort: abortDaq, actuateValve, activeSequenceFilename, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, nudgeMain, selectSequence, tare, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
   const handleDaqUrlChange = (nextUrl: string) => {
     setDaqUrl(nextUrl);
     const savedSettings = JSON.parse(window.localStorage.getItem("sdr-dashboard-settings-v1") ?? "{}");
@@ -640,6 +640,7 @@ export function LiquidsDashboard() {
           <Sequence
             isActuatorNormallyOpen={(actuatorId) => daqState.valves[actuatorId]?.normallyOpen ?? false}
             daqSequence={sequenceDefinition}
+            activeSequenceFilename={activeSequenceFilename}
             daqUrl={daqUrl}
             daqFireState={daqState.sequence.state}
             daqSequenceName={daqState.sequence.name}
@@ -661,6 +662,7 @@ export function LiquidsDashboard() {
               });
             }}
             onDaqFire={handleDaqFire}
+            onDaqSequenceSelect={selectSequence}
             onDaqSequenceToggle={handleDaqSequenceToggle}
             onDaqSequenceStop={handleDaqSequenceStop}
             onDaqSequenceSeekTime={handleDaqSequenceSeekTime}
