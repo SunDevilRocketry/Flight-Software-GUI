@@ -42,6 +42,7 @@ export function ValveControl({ label, disabled = false, moving = false, movement
       onClick={onToggle}
       disabled={disabled || moving || movementDirection !== undefined}
       aria-pressed={open}
+      aria-label={label}
       className={`relative isolate flex size-12 items-center justify-center overflow-hidden border-2 px-1 text-center text-xs font-bold leading-tight disabled:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${movementClasses} ${disabled ? "cursor-not-allowed grayscale" : ""} ${offFlag ? "ring-4 ring-orange-500" : ""}`}
       title={`${label}: ${movementDirection ?? (moving ? "moving" : open ? "open" : "closed")}${offFlag ? " (off its photogate: trim it closed)" : ""}`}
     >

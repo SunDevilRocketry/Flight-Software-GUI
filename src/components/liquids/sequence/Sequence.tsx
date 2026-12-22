@@ -501,6 +501,9 @@ export function Sequence({
                 }`}
                 type="button"
                 aria-pressed={selectedSequence === sequenceOption.filename}
+                aria-label={sequenceOption.name && sequenceOption.name !== sequenceOption.filename
+                  ? `${sequenceOption.name} ${sequenceOption.filename}`
+                  : sequenceOption.filename}
                 onClick={() => setSelectedSequence(sequenceOption.filename)}
               >
                 <span className="font-semibold">{sequenceOption.name || sequenceOption.filename}</span>
