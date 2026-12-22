@@ -8,6 +8,7 @@ export interface DaqSequenceStep {
 
 export interface DaqSequenceDefinition {
   steps: DaqSequenceStep[];
+  post_record_seconds?: number;
 }
 
 const actuatorDisplayNames: Record<string, string> = {
@@ -31,6 +32,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseDaqSequenceDefinition(value: unknown): DaqSequenceDefinition {
   if (!isRecord(value) || !Array.isArray(value.steps)) {
     throw new Error("The DAQ sequence response must contain a steps array.");
+  }
+
+  const postRecordSeconds = value.post_record_seconds;
+  if (postRecordSeconds !== undefined && (typeof postRecordSeconds !== "number" || !Number.isFinite(postRecordSeconds) || postRecordSeconds < 0)) {
+    throw new Error("The DAQ sequence post_record_seconds must be a non-negative number.");
   }
 
   const steps = value.steps.map((step, stepIndex): DaqSequenceStep => {
@@ -68,33 +74,77 @@ export function parseDaqSequenceDefinition(value: unknown): DaqSequenceDefinitio
     throw new Error("The DAQ sequence contains no steps.");
   }
 
-  const sequence = { steps };
-  if (getIgnitionReferenceSeconds(sequence) === null) {
-    throw new Error('The DAQ sequence has no "ignition_fire" action with state 1.');
+  return {
+    steps,
+    ...(typeof postRecordSeconds === "number" ? { post_record_seconds: postRecordSeconds } : {}),
+  };
+}
+
+/** Returns whether the sequence clock is within its configured post-record interval. */
+export function isSequenceInPostRecord(sequence: DaqSequenceDefinition | null, timeSeconds: number): boolean {
+  if (!sequence || !sequence.post_record_seconds) {
+    return false;
   }
 
-  return sequence;
+  const lastInstructionSeconds = Math.max(...sequence.steps.flatMap((step) => step.actions.map(([time]) => time)));
+  const postRecordEndsAtSeconds = lastInstructionSeconds + sequence.post_record_seconds;
+
+  return timeSeconds >= lastInstructionSeconds && timeSeconds < postRecordEndsAtSeconds;
 }
 
-/** Finds the first ignition-fire activation used as GUI T+0. */
-export function getIgnitionReferenceSeconds(sequence: DaqSequenceDefinition): number | null {
-  const ignitionTimes = sequence.steps.flatMap((step) =>
-    step.actions
-      .filter(([, actuatorId, state]) => actuatorId === "ignition_fire" && state === 1)
-      .map(([timeSeconds]) => timeSeconds),
-  );
+/** Finds T+0 at the second main valve opening, when both valves later close. */
+export function getSequenceReferenceSeconds(sequence: DaqSequenceDefinition): number | null {
+  const mainValves = ["lox_main", "fuel_main"] as const;
+  const actions = sequence.steps
+    .flatMap((step) => step.actions)
+    .filter(([, actuatorId]) => actuatorId === "lox_main" || actuatorId === "fuel_main")
+    .sort(([firstTime], [secondTime]) => firstTime - secondTime);
+  const valveIsOpen: Record<typeof mainValves[number], boolean> = {
+    lox_main: false,
+    fuel_main: false,
+  };
+  const valvesClosedAfterOpening = new Set<typeof mainValves[number]>();
+  let referenceSeconds: number | null = null;
 
-  return ignitionTimes.length > 0 ? Math.min(...ignitionTimes) : null;
+  for (let index = 0; index < actions.length;) {
+    const timeSeconds = actions[index][0];
+    let endIndex = index;
+    while (endIndex < actions.length && actions[endIndex][0] === timeSeconds) {
+      const [, actuatorId, state] = actions[endIndex];
+      if (actuatorId === "lox_main" || actuatorId === "fuel_main") {
+        valveIsOpen[actuatorId] = state === 1;
+        if (referenceSeconds !== null && timeSeconds > referenceSeconds && state === 0) {
+          valvesClosedAfterOpening.add(actuatorId);
+        }
+      }
+      endIndex += 1;
+    }
+
+    if (
+      referenceSeconds === null
+      && mainValves.every((valve) => valveIsOpen[valve])
+    ) {
+      referenceSeconds = timeSeconds;
+    }
+
+    if (referenceSeconds !== null && valvesClosedAfterOpening.size === mainValves.length) {
+      return referenceSeconds;
+    }
+
+    index = endIndex;
+  }
+
+  return sequence.steps[0]?.start_s ?? null;
 }
 
-/** Converts DAQ sequence seconds to GUI centiseconds relative to ignition. */
-export function daqSecondsToGuiCentiseconds(daqSeconds: number, ignitionSeconds: number): number {
-  return Math.round((daqSeconds - ignitionSeconds) * 100);
+/** Converts DAQ sequence seconds to GUI centiseconds relative to the sequence reference. */
+export function daqSecondsToGuiCentiseconds(daqSeconds: number, referenceSeconds: number): number {
+  return Math.round((daqSeconds - referenceSeconds) * 100);
 }
 
-/** Converts GUI centiseconds relative to ignition back to DAQ sequence seconds. */
-export function guiCentisecondsToDaqSeconds(guiCentiseconds: number, ignitionSeconds: number): number {
-  return guiCentiseconds / 100 + ignitionSeconds;
+/** Converts GUI centiseconds relative to the sequence reference back to DAQ sequence seconds. */
+export function guiCentisecondsToDaqSeconds(guiCentiseconds: number, referenceSeconds: number): number {
+  return guiCentiseconds / 100 + referenceSeconds;
 }
 
 /** Formats GUI-relative sequence time stored in centiseconds. */
@@ -122,13 +172,13 @@ export function actuatorNameToDisplayName(actuatorId: string): string {
 /** Formats actions with GUI-relative timestamps and dashboard actuator labels. */
 export function describeSequenceActions(
   actions: DaqSequenceAction[],
-  ignitionSeconds: number,
+  referenceSeconds: number,
   isNormallyOpen: (actuatorId: string) => boolean = () => false,
 ): string {
   return [...actions]
     .sort(([firstTime], [secondTime]) => firstTime - secondTime)
     .map(([timeSeconds, actuatorId, state]) => {
-      const actionTime = formatSequenceTime(daqSecondsToGuiCentiseconds(timeSeconds, ignitionSeconds));
+      const actionTime = formatSequenceTime(daqSecondsToGuiCentiseconds(timeSeconds, referenceSeconds));
       let description: string;
 
     if (actuatorId === "ignition_arm") {

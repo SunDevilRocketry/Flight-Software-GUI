@@ -52,6 +52,12 @@ export interface DaqSequenceStatus {
   sequence_time_ms: number;
 }
 
+/** A selectable fire sequence returned by GET /sequence/list. */
+export interface DaqSequenceOption {
+  filename: string;
+  name?: string | null;
+}
+
 /** Joins a DAQ base URL and API route without duplicating a slash.
  * @param baseUrl DAQ server base URL.
  * @param route API route beginning with a slash.
@@ -74,6 +80,10 @@ export const daqApi = {
   logStart: (baseUrl: string, mode: string) => axios.post<void>(withRoute(baseUrl, "/logger/start"), { mode }),
   logStop: (baseUrl: string) => axios.post<void>(withRoute(baseUrl, "/logger/stop")),
   getSequence: (baseUrl: string) => axios.get<unknown>(withRoute(baseUrl, "/sequence")),
+  getSequenceList: (baseUrl: string) =>
+    axios.get<{ sequences: DaqSequenceOption[] }>(withRoute(baseUrl, "/sequence/list"), { timeout: 5_000 }),
+  selectSequence: (baseUrl: string, filename: string) =>
+    axios.post<{ ok: boolean; filename: string }>(withRoute(baseUrl, "/sequence"), { filename }),
   /** Starts the fire autosequence from T=0. Refused (409) if already active. */
   fire: (baseUrl: string) => axios.post<{ ok: boolean; sequence: string }>(withRoute(baseUrl, "/fire")),
   /** Resumes the fire sequence from its current position (not a reset to T=0). */

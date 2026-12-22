@@ -37,6 +37,7 @@ interface StoredSettings {
 }
 
 const SETTINGS_STORAGE_KEY = "sdr-dashboard-settings-v1";
+const noopDaqUrlChange = () => undefined;
 
 const categories: { id: SettingsCategory; label: string }[] = [
   { id: "general", label: "General" },
@@ -84,7 +85,7 @@ function UnitSelect({ label, onChange, options, value }: UnitSelectProps) {
  * @param props Settings properties and mock-status callback.
  * @returns The rendered settings control and dialog.
  */
-export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnabled = false, mainValveTrimValves = {}, onDaqUrlChange = () => {}, onMainValveNudge = () => {}, onMockDataSourceChange, onMockSensorStatusChange, onTare = () => Promise.resolve() }: SettingsProps) {
+export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnabled = false, mainValveTrimValves = {}, onDaqUrlChange = noopDaqUrlChange, onMainValveNudge = () => {}, onMockDataSourceChange, onMockSensorStatusChange, onTare = () => Promise.resolve() }: SettingsProps) {
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>("general");
   const [isAlertsMuted, setIsAlertsMuted] = useState(areAlertAuralsMuted);
@@ -145,7 +146,7 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
       mediaQuery.removeEventListener("change", handleChange);
       window.clearTimeout(settingsUpdate);
     };
-  }, [onMockDataSourceChange, onMockSensorStatusChange]);
+  }, [onDaqUrlChange, onMockDataSourceChange, onMockSensorStatusChange]);
 
   const saveSettings = (overrides: Partial<StoredSettings> = {}) => {
     const settings: StoredSettings = {

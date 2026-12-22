@@ -8,11 +8,19 @@ import { ValveId } from "@/hooks/liquids/useMockEngine";
 import { alertQueue, clearAlerts } from "@/utils/liquids/alert";
 import type { DaqStatus } from "@/utils/liquids/daqApi";
 
-const { getSequence, getStatus, postActuator, abort } = vi.hoisted(() => ({
+const { getSequence, getStatus, postActuator, postSequenceSelect, abort, subscribeToLiquidsSse } = vi.hoisted(() => ({
   getSequence: vi.fn(),
   getStatus: vi.fn(),
   postActuator: vi.fn(),
+  postSequenceSelect: vi.fn(),
   abort: vi.fn(() => Promise.resolve()),
+  subscribeToLiquidsSse: vi.fn((
+    _baseUrl: string,
+    listener: { onSequenceChanged?: (filename: string) => void },
+  ) => {
+    listener.onSequenceChanged?.("default_sequence");
+    return vi.fn();
+  }),
 }));
 
 vi.mock("@/utils/liquids/daqApi", async (importOriginal) => ({
@@ -21,6 +29,7 @@ vi.mock("@/utils/liquids/daqApi", async (importOriginal) => ({
     abort,
     getLogger: vi.fn(() => Promise.resolve({ data: null })),
     getSequence,
+    selectSequence: postSequenceSelect,
     getStatus,
     postActuator,
   },
@@ -37,7 +46,7 @@ vi.mock("@/hooks/SSE/sseLiquids", () => ({
     valves: {},
     derived: {},
   }),
-  subscribeToLiquidsSse: vi.fn(() => vi.fn()),
+  subscribeToLiquidsSse,
 }));
 
 const healthyStatus: DaqStatus = {
@@ -65,8 +74,12 @@ beforeEach(() => {
   getSequence.mockReset().mockResolvedValue({
     data: { steps: [{ name: "Ignition", actions: [[0, "ignition_fire", 1]] }] },
   });
+  postSequenceSelect.mockReset().mockResolvedValue({
+    data: { ok: true, filename: "short_fire" },
+  });
   postActuator.mockReset();
   abort.mockClear();
+  subscribeToLiquidsSse.mockClear();
 });
 
 describe("Liquids Dashboard hazard mitigation", () => {
@@ -125,5 +138,34 @@ describe("Liquids Dashboard hazard mitigation", () => {
 
     await waitFor(() => expect(screen.getByText("Actuator command failed")).toBeVisible());
     expect(screen.getByText(/ABORT/i)).toBeVisible();
+  });
+
+  it("reloads the active sequence when the DAQ announces a sequence change", async () => {
+    getStatus.mockResolvedValue({ data: healthyStatus });
+    getSequence
+      .mockResolvedValueOnce({
+        data: { steps: [{ name: "Old ignition", actions: [[0, "ignition_fire", 1]] }] },
+      })
+      .mockResolvedValueOnce({
+        data: { steps: [{ name: "Short ignition", actions: [[0, "ignition_fire", 1]] }] },
+      });
+    const { result } = renderHook(() => useDaqBackend());
+
+    act(() => result.current.connect("http://daq.local"));
+    await waitFor(() => expect(result.current.sequenceDefinition?.steps[0].name).toBe("Old ignition"));
+
+    await act(async () => {
+      await result.current.selectSequence("short_fire");
+    });
+    expect(postSequenceSelect).toHaveBeenCalledWith("http://daq.local", "short_fire");
+    expect(getSequence).toHaveBeenCalledOnce();
+    expect(result.current.activeSequenceFilename).toBe("default_sequence");
+
+    const listener = subscribeToLiquidsSse.mock.calls[0]?.[1];
+    act(() => listener?.onSequenceChanged?.("short_fire"));
+
+    await waitFor(() => expect(result.current.sequenceDefinition?.steps[0].name).toBe("Short ignition"));
+    expect(result.current.activeSequenceFilename).toBe("short_fire");
+    expect(getSequence).toHaveBeenCalledTimes(2);
   });
 });

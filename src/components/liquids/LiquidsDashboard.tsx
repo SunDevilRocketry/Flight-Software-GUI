@@ -66,12 +66,12 @@ export function LiquidsDashboard() {
   const mockSensorStatusRef = useRef(ReadingStatus.NOMINAL);
   const mockStateAtDaqConnectRef = useRef<EngineState | null>(null);
   const mainValveAnimationTimersRef = useRef<Partial<Record<ValveId, number>>>({});
-  const { abort: abortDaq, actuateValve, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, nudgeMain, tare, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
-  const handleDaqUrlChange = (nextUrl: string) => {
+  const { abort: abortDaq, actuateValve, activeSequenceFilename, baseUrl, connect, connectionFailed, dataSourceVersion, daqState, daqStateReady, disconnect, fire, isConnected: isDaqConnected, isValveMoving, isValveUnwired, logger, nudgeMain, selectSequence, tare, valvePosition, sequenceDefinition, sequenceSeekStep, sequenceSeekTime, sequenceStart, sequenceStop, status: daqStatus } = useDaqBackend();
+  const handleDaqUrlChange = useCallback((nextUrl: string) => {
     setDaqUrl(nextUrl);
     const savedSettings = JSON.parse(window.localStorage.getItem("sdr-dashboard-settings-v1") ?? "{}");
     window.localStorage.setItem("sdr-dashboard-settings-v1", JSON.stringify({ ...savedSettings, daqUrl: nextUrl }));
-  };
+  }, []);
   const liveSourceReady = isDaqConnected && daqStateReady;
   // Don't send valve commands while the displayed state is old.
   const valveControlsBlocked = liveSourceReady && (!daqState.streaming || daqState.isStale || !daqStatus?.ok || daqStatus.stale);
@@ -640,9 +640,9 @@ export function LiquidsDashboard() {
           <Sequence
             isActuatorNormallyOpen={(actuatorId) => daqState.valves[actuatorId]?.normallyOpen ?? false}
             daqSequence={sequenceDefinition}
+            activeSequenceFilename={activeSequenceFilename}
             daqUrl={daqUrl}
             daqFireState={daqState.sequence.state}
-            daqSequenceName={daqState.sequence.name}
             daqSequenceReceivedAtMs={daqState.receivedAtMs}
             daqSequenceTimeSeconds={daqState.sequence.time_ms == null ? null : daqState.sequence.time_ms / 1000}
             isDaqConnected={isDaqConnected}
@@ -661,6 +661,7 @@ export function LiquidsDashboard() {
               });
             }}
             onDaqFire={handleDaqFire}
+            onDaqSequenceSelect={selectSequence}
             onDaqSequenceToggle={handleDaqSequenceToggle}
             onDaqSequenceStop={handleDaqSequenceStop}
             onDaqSequenceSeekTime={handleDaqSequenceSeekTime}

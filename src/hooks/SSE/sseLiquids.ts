@@ -58,6 +58,7 @@ export interface DaqState {
 
 export interface LiquidsSseListener {
   onSystemState?: (state: DaqState) => void;
+  onSequenceChanged?: (filename: string) => void;
 }
 
 const listeners = new Map<string, Set<LiquidsSseListener>>();
@@ -188,11 +189,11 @@ export function parseSystemStateMessage(message: SSEMessage): DaqState | null {
   };
 }
 
-export function handleLiquidsSseMessage(rawMessage: unknown): DaqState | null {
+function parseSseMessage(rawMessage: unknown): SSEMessage | null {
   if (typeof rawMessage === "string") {
     const json = rawMessage.trim().replace(/^data:\s*/, "");
     try {
-      return handleLiquidsSseMessage(JSON.parse(json));
+      return parseSseMessage(JSON.parse(json));
     } catch {
       return null;
     }
@@ -201,10 +202,46 @@ export function handleLiquidsSseMessage(rawMessage: unknown): DaqState | null {
   if (!isRecord(rawMessage)) return null;
 
   if ("data" in rawMessage && typeof rawMessage.data === "string") {
-    return handleLiquidsSseMessage(rawMessage.data);
+    return parseSseMessage(rawMessage.data);
   }
 
-  return parseSystemStateMessage(rawMessage as unknown as SSEMessage);
+  if (
+    typeof rawMessage.origin !== "string"
+    || typeof rawMessage.version !== "string"
+    || typeof rawMessage.messageType !== "string"
+  ) {
+    return null;
+  }
+
+  return {
+    origin: rawMessage.origin,
+    version: rawMessage.version,
+    timestamp: typeof rawMessage.timestamp === "number" ? rawMessage.timestamp : 0,
+    messageType: rawMessage.messageType,
+    payload: rawMessage.payload,
+  };
+}
+
+export function parseSequenceChangedMessage(rawMessage: unknown): string | null {
+  const message = parseSseMessage(rawMessage);
+  if (
+    !message
+    || message.origin !== LQD_DAQ_ORIGIN
+    || message.version !== LQD_DAQ_VERSION
+    || message.messageType !== "sequence-changed"
+    || !isRecord(message.payload)
+    || typeof message.payload.filename !== "string"
+    || !message.payload.filename
+  ) {
+    return null;
+  }
+
+  return message.payload.filename;
+}
+
+export function handleLiquidsSseMessage(rawMessage: unknown): DaqState | null {
+  const message = parseSseMessage(rawMessage);
+  return message ? parseSystemStateMessage(message) : null;
 }
 
 function startConnection(baseUrl: string): void {
@@ -214,7 +251,15 @@ function startConnection(baseUrl: string): void {
   eventSources.set(baseUrl, eventSource);
   const handleEvent = (event: MessageEvent<string>) => {
     try {
-      const state = handleLiquidsSseMessage(event.data);
+      const message = parseSseMessage(event.data);
+      if (!message) return;
+      const sequenceFilename = parseSequenceChangedMessage(message);
+      if (sequenceFilename) {
+        listeners.get(baseUrl)?.forEach((listener) => listener.onSequenceChanged?.(sequenceFilename));
+        return;
+      }
+
+      const state = parseSystemStateMessage(message);
       if (!state) return;
       const receivedState = { ...state, receivedAtMs: performance.now() };
       listeners.get(baseUrl)?.forEach((listener) => listener.onSystemState?.(receivedState));
@@ -224,6 +269,7 @@ function startConnection(baseUrl: string): void {
   };
   eventSource.onmessage = handleEvent;
   eventSource.addEventListener("system-state", handleEvent as EventListener);
+  eventSource.addEventListener("sequence-changed", handleEvent as EventListener);
   // EventSource retries on its own and the error event carries no detail; /status polling raises the alert.
   eventSource.onerror = () => {
     console.warn(`LQD-DAQ SSE stream to ${baseUrl} dropped; retrying.`);
