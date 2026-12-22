@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, Pause, RotateCcw } from "lucide-react";
 
 import { Settings } from "@/components/liquids/Settings";
 import type { MainValveId, NudgeDirection } from "@/components/liquids/MainValveTrim";
@@ -19,6 +19,7 @@ import {
   formatSequenceTime,
   getSequenceReferenceSeconds,
   guiCentisecondsToDaqSeconds,
+  isSequenceInPostRecord,
   type DaqSequenceDefinition,
   type DaqSequenceStep,
 } from "@/utils/liquids/sequence";
@@ -123,7 +124,7 @@ export function Sequence({
   const [daqClockNowMs, setDaqClockNowMs] = useState(0);
   const [isTimerInputDirty, setIsTimerInputDirty] = useState(false);
   const [isAutoFollowEnabled, setIsAutoFollowEnabled] = useState(true);
-  const [isFireEnabled, setIsFireEnabled] = useState(true);
+  const [isFireEnabled, setIsFireEnabled] = useState(false);
   const [isSequenceSelectorOpen, setIsSequenceSelectorOpen] = useState(false);
   const [isSequenceListLoading, setIsSequenceListLoading] = useState(false);
   const [sequenceList, setSequenceList] = useState<DaqSequenceOption[]>([]);
@@ -161,6 +162,8 @@ export function Sequence({
     : null;
   const activeTimerCentiseconds = streamTimerCentiseconds ?? timerCentiseconds;
   const sequenceIsRunning = !isDaqConnected && mockDataEnabled && isRunning && startedStopSignal === stopSignal;
+  const isFireSequenceRunning = sequenceIsRunning || (isDaqConnected && isDaqSequenceRunning && daqFireRunning);
+  const showPauseIcon = isFireSequenceRunning && !isSequenceInPostRecord(sequence, activeTimerCentiseconds / 100);
 
   useEffect(() => {
     onSequenceStateChange(activeTimerCentiseconds, sequenceIsRunning);
@@ -423,12 +426,14 @@ export function Sequence({
           <button
             className="flex size-9 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             type="button"
-            aria-label="STOP"
-            title="Stop the sequence timer"
+            aria-label={showPauseIcon ? "PAUSE" : "STOP"}
+            title={showPauseIcon ? "Pause the sequence timer" : "Stop the sequence timer"}
             disabled={isDaqCommandPending}
             onClick={stopCountdown}
           >
-            <span className="size-4 bg-current" aria-hidden="true" />
+            {showPauseIcon
+              ? <Pause className="size-4" data-testid="pause-icon" aria-hidden="true" />
+              : <RotateCcw className="size-4" data-testid="reset-icon" aria-hidden="true" />}
           </button>
           <button
             className={`flex size-9 items-center justify-center border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${

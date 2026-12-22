@@ -10,6 +10,7 @@ import {
   describeSequenceActions,
   getSequenceReferenceSeconds,
   guiCentisecondsToDaqSeconds,
+  isSequenceInPostRecord,
   parseDaqSequenceDefinition,
 } from "@/utils/liquids/sequence";
 
@@ -74,6 +75,22 @@ describe("DAQ sequence utilities", () => {
 
   it("converts GUI time back to DAQ time", () => {
     expect(guiCentisecondsToDaqSeconds(125, 25)).toBe(26.25);
+  });
+
+  it("preserves and measures post-record time after the last instruction", () => {
+    const sequence = parseDaqSequenceDefinition({
+      post_record_seconds: 3,
+      steps: [
+        { name: "Ignition", actions: [[1, "ignition_fire", 1]] },
+        { name: "Final instruction", actions: [[10, "lox_purge", 0]] },
+      ],
+    });
+
+    expect(sequence.post_record_seconds).toBe(3);
+    expect(isSequenceInPostRecord(sequence, 9.99)).toBe(false);
+    expect(isSequenceInPostRecord(sequence, 10)).toBe(true);
+    expect(isSequenceInPostRecord(sequence, 12.99)).toBe(true);
+    expect(isSequenceInPostRecord(sequence, 13)).toBe(false);
   });
 
   it("uses dashboard names when describing DAQ actions", () => {
@@ -331,6 +348,10 @@ describe("live sequence display", () => {
     const { rerender } = render(<Sequence {...props} daqFireState="paused" />);
 
     expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
+    const fireToggle = screen.getByRole("switch", { name: "Enable FIRE" });
+    expect(fireToggle).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("button", { name: "FIRE" })).toBeDisabled();
+    fireEvent.click(fireToggle);
     expect(screen.getByRole("button", { name: "FIRE" })).toBeEnabled();
     const sequenceName = await screen.findByText(activeSequenceDisplayName);
     expect(sequenceName).toHaveClass("truncate");
@@ -339,9 +360,9 @@ describe("live sequence display", () => {
 
     rerender(<Sequence {...props} daqFireState="running" isDaqSequenceRunning />);
     expect(screen.getByRole("button", { name: "FIRE" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "PAUSE" })).toBeEnabled();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "STOP" }));
+      fireEvent.click(screen.getByRole("button", { name: "PAUSE" }));
       await Promise.resolve();
     });
     expect(onDaqSequenceStop).toHaveBeenCalledOnce();
@@ -353,22 +374,58 @@ describe("live sequence display", () => {
     rerender(<Sequence {...props} daqFireState="aborted" isDaqSequenceRunning />);
     expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
 
+    fireEvent.click(fireToggle);
     rerender(<Sequence {...props} daqFireState="idle" />);
     expect(screen.getByRole("button", { name: "STOP" })).toBeEnabled();
     const fireButton = screen.getByRole("button", { name: "FIRE" });
-    const fireToggle = screen.getByRole("switch", { name: "Enable FIRE" });
-    fireEvent.click(fireToggle);
     expect(fireToggle).toHaveAttribute("aria-checked", "false");
     expect(fireButton).toBeDisabled();
     fireEvent.click(fireButton);
     expect(onDaqFire).not.toHaveBeenCalled();
     fireEvent.click(fireToggle);
+    expect(fireToggle).toHaveAttribute("aria-checked", "true");
     expect(fireButton).toBeEnabled();
     await act(async () => {
       fireEvent.click(fireButton);
       await Promise.resolve();
     });
     expect(onDaqFire).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the stop icon during the configured post-record interval", () => {
+    const props = {
+      abortControl: <button type="button">ABORT</button>,
+      daqSequence: parseDaqSequenceDefinition({
+        post_record_seconds: 3,
+        steps: [{ name: "Final instruction", actions: [[10, "lox_purge", 0]] }],
+      }),
+      daqFireState: "running" as const,
+      daqSequenceReceivedAtMs: 0,
+      daqSequenceTimeSeconds: 9.99,
+      isDaqConnected: true,
+      isDaqSequenceRunning: true,
+      mockDataEnabled: false,
+      onDaqFire: () => Promise.resolve(),
+      onDaqSequenceSelect: () => Promise.resolve(),
+      onDaqSequenceToggle: () => Promise.resolve(),
+      onDaqSequenceSeekTime: () => Promise.resolve(),
+      onDaqSequenceSeekStep: () => Promise.resolve(),
+      onMockDataSourceChange: () => undefined,
+      onMockSensorStatusChange: () => undefined,
+      onSequenceJump: () => undefined,
+      onSequenceStateChange: () => undefined,
+      stopSignal: 0,
+    };
+    const { rerender } = render(<Sequence {...props} />);
+
+    expect(screen.getByRole("button", { name: "PAUSE" })).toBeInTheDocument();
+    expect(screen.getByTestId("pause-icon")).toBeInTheDocument();
+    rerender(<Sequence {...props} daqSequenceTimeSeconds={10} />);
+    expect(screen.getByRole("button", { name: "STOP" })).toBeInTheDocument();
+    expect(screen.getByTestId("reset-icon")).toBeInTheDocument();
+    rerender(<Sequence {...props} daqSequenceTimeSeconds={12.99} />);
+    expect(screen.getByRole("button", { name: "STOP" })).toBeInTheDocument();
+    expect(screen.getByTestId("reset-icon")).toBeInTheDocument();
   });
 
   it("interpolates the live timer between SSE time samples", () => {

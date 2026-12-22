@@ -8,6 +8,7 @@ export interface DaqSequenceStep {
 
 export interface DaqSequenceDefinition {
   steps: DaqSequenceStep[];
+  post_record_seconds?: number;
 }
 
 const actuatorDisplayNames: Record<string, string> = {
@@ -31,6 +32,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseDaqSequenceDefinition(value: unknown): DaqSequenceDefinition {
   if (!isRecord(value) || !Array.isArray(value.steps)) {
     throw new Error("The DAQ sequence response must contain a steps array.");
+  }
+
+  const postRecordSeconds = value.post_record_seconds;
+  if (postRecordSeconds !== undefined && (typeof postRecordSeconds !== "number" || !Number.isFinite(postRecordSeconds) || postRecordSeconds < 0)) {
+    throw new Error("The DAQ sequence post_record_seconds must be a non-negative number.");
   }
 
   const steps = value.steps.map((step, stepIndex): DaqSequenceStep => {
@@ -68,7 +74,22 @@ export function parseDaqSequenceDefinition(value: unknown): DaqSequenceDefinitio
     throw new Error("The DAQ sequence contains no steps.");
   }
 
-  return { steps };
+  return {
+    steps,
+    ...(typeof postRecordSeconds === "number" ? { post_record_seconds: postRecordSeconds } : {}),
+  };
+}
+
+/** Returns whether the sequence clock is within its configured post-record interval. */
+export function isSequenceInPostRecord(sequence: DaqSequenceDefinition | null, timeSeconds: number): boolean {
+  if (!sequence || !sequence.post_record_seconds) {
+    return false;
+  }
+
+  const lastInstructionSeconds = Math.max(...sequence.steps.flatMap((step) => step.actions.map(([time]) => time)));
+  const postRecordEndsAtSeconds = lastInstructionSeconds + sequence.post_record_seconds;
+
+  return timeSeconds >= lastInstructionSeconds && timeSeconds < postRecordEndsAtSeconds;
 }
 
 /** Finds T+0 at the second main valve opening, when both valves later close. */
