@@ -202,7 +202,7 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
           }}
         >
           <section
-            className="flex h-[min(34rem,calc(100vh-3rem))] w-full max-w-3xl overflow-hidden border border-base-300 bg-base-100 shadow-2xl"
+            className="flex h-[min(42rem,calc(100%-2rem))] w-full max-w-5xl overflow-hidden border border-base-300 bg-base-100 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="dashboard-options-title"

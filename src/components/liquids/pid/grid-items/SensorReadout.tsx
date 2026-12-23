@@ -15,12 +15,13 @@ export function SensorReadout({ label, readings, compact = false, muted = false 
   return (
     <section
       className={`border border-base-400 bg-base-100 text-base-700 shadow-lg dark:text-highlight ${
-        compact ? "w-20 p-1.5" : "w-24 p-2"
+        compact ? "p-3" : "p-4"
       }`}
+      style={{ width: compact ? "7rem" : "8rem" }}
       aria-label={`${label} sensor readings`}
     >
-      <h2 className="border-b border-base-400 pb-1 text-center text-sm font-bold whitespace-pre-line">{label}</h2>
-      <dl className="mt-1 space-y-0.5 text-center text-xs">
+      <h2 className="border-b border-base-400 pb-1 text-center text-lg font-bold whitespace-pre-line text-base-700 dark:text-highlight">{label}</h2>
+      <dl className="mt-1 space-y-0.5 text-center" style={{ fontSize: "1rem" }}>
         {readings.map((reading) => (
           <div key={reading.label}>
             <dt className="sr-only">{reading.label}</dt>

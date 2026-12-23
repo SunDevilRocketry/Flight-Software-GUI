@@ -177,7 +177,7 @@ describe("LiquidsDashboard composition", () => {
     expect(screen.getAllByRole("button")).toHaveLength(12);
     expect(screen.getByRole("button", { name: /LOx Press/i })).toBeVisible();
     expect(screen.getByRole("button", { name: /Fuel Press/i })).toBeVisible();
-    expect(screen.getByRole("button", { name: /Tank Vent/i })).toBeVisible();
+    expect(screen.getByRole("button", { name: /LOx Vent/i })).toBeVisible();
     expect(screen.getByRole("button", { name: /Fuel Vent/i })).toBeVisible();
     expect(screen.getByRole("button", { name: /LOx Main/i })).toBeVisible();
     expect(screen.getByRole("button", { name: /LOx Purge/i })).toBeVisible();

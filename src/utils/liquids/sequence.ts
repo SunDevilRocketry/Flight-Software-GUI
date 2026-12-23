@@ -12,7 +12,7 @@ export interface DaqSequenceDefinition {
 }
 
 const actuatorDisplayNames: Record<string, string> = {
-  tank_depress: "Tank Vent",
+  tank_depress: "LOx Vent",
   fuel_vent: "Fuel Vent",
   lox_press: "LOx Pressurization Valve",
   fuel_press: "Fuel Pressurization Valve",
