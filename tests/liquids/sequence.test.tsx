@@ -94,12 +94,12 @@ describe("DAQ sequence utilities", () => {
   });
 
   it("uses dashboard names when describing DAQ actions", () => {
-    expect(actuatorNameToDisplayName("tank_depress")).toBe("Tank Vent");
+    expect(actuatorNameToDisplayName("tank_depress")).toBe("LOx Vent");
     expect(describeSequenceActions([
       [0, "tank_depress", 1],
       [1, "ignition_arm", 1],
       [2, "ignition_fire", 0],
-    ], 0)).toBe("T+00:00.00 OPEN Tank Vent\nT+00:01.00 ARM Igniter\nT+00:02.00 IGNITION OFF");
+    ], 0)).toBe("T+00:00.00 OPEN LOx Vent\nT+00:01.00 ARM Igniter\nT+00:02.00 IGNITION OFF");
   });
 
   it("labels normally-open valves by how they move", () => {
@@ -108,7 +108,7 @@ describe("DAQ sequence utilities", () => {
       [0, "tank_depress", 1],
       [1, "tank_depress", 0],
       [2, "lox_press", 1],
-    ], 0, normallyOpen)).toBe("T+00:00.00 CLOSE Tank Vent\nT+00:01.00 OPEN Tank Vent\nT+00:02.00 OPEN LOx Pressurization Valve");
+    ], 0, normallyOpen)).toBe("T+00:00.00 CLOSE LOx Vent\nT+00:01.00 OPEN LOx Vent\nT+00:02.00 OPEN LOx Pressurization Valve");
   });
 
   it("rejects malformed sequences", () => {

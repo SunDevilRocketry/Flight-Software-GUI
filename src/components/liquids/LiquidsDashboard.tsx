@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { CasPane } from "@/components/liquids/CasPane";
@@ -17,8 +18,9 @@ import { daqApi, daqErrorResponse, describeDaqError, type DaqResumeDifference } 
 import { useEngineState } from "@/hooks/liquids/useEngineState";
 import { mockEngineState, mockSequenceInitialTimeCentiseconds, noDataSourceEngineState, setMockSensorStatus as applyMockSensorStatus, type EngineState, ValveId } from "@/hooks/liquids/useMockEngine";
 
-const Pipe = ({ active, className = "" }: { active: boolean; className?: string }) => (
+const Pipe = ({ active, className = "", style }: { active: boolean; className?: string; style?: CSSProperties }) => (
   <div
+    style={style}
     className={`absolute bg-base-400 transition-colors duration-100 ${
       active ? "bg-slate-500 shadow-[0_0_10px_rgba(100,116,139,0.7)]" : ""
     } ${className}`}
@@ -35,11 +37,11 @@ const PressureGauge = ({
   value: string;
   status: ReadingStatus;
 }) => (
-  <div className="flex size-16 items-center justify-center rounded-full border-2 border-base-400 bg-base-100 text-center text-xs font-semibold text-base-700 dark:text-highlight">
+  <div className="flex items-center justify-center rounded-full border-2 border-base-400 bg-base-100 text-center text-sm font-semibold text-base-700 dark:text-highlight" style={{ width: "5rem", height: "5rem" }}>
     <span>
       <span className={readingStatusTextClasses[status]}>{value}</span>
       <br />
-      <span className="text-[10px] text-base-500">{label}</span>
+      <span className="text-xs text-base-500">{label}</span>
     </span>
   </div>
 );
@@ -441,10 +443,10 @@ export function LiquidsDashboard() {
       : "border-yellow-500 bg-yellow-400 text-yellow-950 hover:bg-yellow-500";
 
   return (
-    <main className="h-screen overflow-hidden bg-base text-base-700 transition-colors duration-300 dark:text-highlight">
-      <div className="grid h-full min-w-[1720px] grid-cols-[minmax(430px,0.75fr)_minmax(860px,1180px)_minmax(430px,0.75fr)] grid-rows-[minmax(0,770px)_minmax(0,1fr)]">
+    <main className="h-full overflow-hidden bg-base text-base-700 transition-colors duration-300 dark:text-highlight">
+      <div className="grid h-full min-w-[1720px] grid-cols-[minmax(430px,0.75fr)_minmax(860px,1.8fr)_minmax(430px,0.75fr)] grid-rows-[minmax(0,850px)_minmax(0,1fr)]">
         <section
-          className="relative col-start-2 h-[770px] border border-base-300 bg-base-100 shadow-2xl"
+          className="relative col-start-2 h-[850px] border border-base-300 bg-base-100 shadow-2xl"
           aria-label="Liquid engine propellant process and instrumentation diagram"
         >
           {!dataSourceReady && (
@@ -455,42 +457,43 @@ export function LiquidsDashboard() {
             </div>
           )}
           {/* GN2 supply manifold */}
-          <Pipe active={gn2SupplyFlow} className="left-1/2 top-20 h-[534px] w-3 -translate-x-1/2" />
-          <Pipe active={gn2SupplyFlow} className="left-[14%] right-[14%] top-32 h-3" />
+          <Pipe active={gn2SupplyFlow} className="left-1/2 top-20 bottom-[144px] w-3 -translate-x-1/2" />
+          <Pipe active={gn2SupplyFlow} className="left-[calc(11%+1.5rem)] right-[calc(11%+1.5rem)] top-33 h-3" />
 
           {/* LOx process branch */}
-          <Pipe active={loxPressurizationFlow} className="left-[12.5%] top-40 h-[164px] w-3" />
-          <Pipe active={loxPressurizationFlow} className="left-[12.5%] top-[53%] h-[6%] w-3" />
-          <Pipe active={loxPressurizationFlow} className="left-[12.5%] top-[69%] h-[14.5%] w-3" />
-          <Pipe active={loxPressurizationFlow} className="left-[3%] top-[75%] h-3 w-[9.5%]" />
-          <Pipe active={loxPressurizationFlow} className="left-[1.5%] top-[37%] h-3 w-[11%]" />
-          <Pipe active={chamberManifoldFlow} className="bottom-[102px] left-[12.5%] h-[26px] w-3" />
-          <Pipe active={chamberManifoldFlow} className="bottom-[102px] left-[39%] h-[26px] w-3" />
+          <Pipe active={loxPressurizationFlow} className="left-[calc(11%+1.5rem)] top-40 bottom-[57%] w-3 -translate-x-1/2" />
+          <Pipe active={loxPressurizationFlow} className="left-[calc(11%+1.5rem)] top-[52%] bottom-[40%] w-3 -translate-x-1/2" />
+          <Pipe active={loxPressurizationFlow} className="left-[calc(11%+1.5rem)] top-[67%] bottom-30 w-3 -translate-x-1/2" />
+          <Pipe active={loxPressurizationFlow} className="left-[3%] top-[75%] h-3 w-[calc(8%+1.5rem)]" />
+          <Pipe active={loxPressurizationFlow} className="left-[1.5%] h-3 w-[calc(9.5%+1.5rem)]" style={{ top: "34%" }} />
+          <Pipe active={loxPressurizationFlow} className="left-[1.5%] h-3 w-[calc(9.5%+1.5rem)]" style={{ top: "34%" }} />
+          <Pipe active={chamberManifoldFlow} className="bottom-24 left-[calc(11%+1.5rem)] h-8 w-3 -translate-x-1/2" />
+          <Pipe active={chamberManifoldFlow} className="bottom-[102px] left-[calc(37.5%+1.5rem)] h-[26px] w-3 -translate-x-1/2" />
 
           {/* Kerosene process branch */}
-          <Pipe active={kerosenePressurizationFlow} className="right-[12.5%] top-40 h-[164px] w-3" />
-          <Pipe active={kerosenePressurizationFlow} className="right-[12.5%] top-[53%] h-[10%] w-3" />
-          <Pipe active={kerosenePressurizationFlow} className="right-[12.5%] top-[73%] h-[10.5%] w-3" />
-          <Pipe active={kerosenePressurizationFlow} className="right-[3%] top-[58%] h-3 w-[9.5%]" />
-          <Pipe active={kerosenePressurizationFlow} className="left-[79%] top-[37%] h-3 right-[3%]" />
-          <Pipe active={chamberManifoldFlow} className="bottom-[102px] right-[12.5%] h-[26px] w-3" />
-          <Pipe active={chamberManifoldFlow} className="bottom-[102px] right-[39%] h-[26px] w-3" />
+          <Pipe active={kerosenePressurizationFlow} className="right-[calc(11%+1.5rem)] top-40 bottom-[58%] w-3 translate-x-1/2" />
+          <Pipe active={kerosenePressurizationFlow} className="right-[calc(11%+1.5rem)] top-[52%] bottom-[36%] w-3 translate-x-1/2" />
+          <Pipe active={kerosenePressurizationFlow} className="right-[calc(11%+1.5rem)] top-[71%] bottom-32 w-3 translate-x-1/2" />
+          <Pipe active={kerosenePressurizationFlow} className="right-[3%] top-[58%] h-3 w-[calc(8%+1.5rem)]" />
+          <Pipe active={kerosenePressurizationFlow} className="left-[79%] h-3 right-[3%]" style={{ top: "34%" }} />
+          <Pipe active={chamberManifoldFlow} className="bottom-24 right-[calc(11%+1.5rem)] h-8 w-3 translate-x-1/2" />
+          <Pipe active={chamberManifoldFlow} className="bottom-[102px] right-[calc(37.5%+1.5rem)] h-[26px] w-3 translate-x-1/2" />
 
           {/* The GN2 center line supplies valves 5 and 6 only. */}
-          <Pipe active={gn2SupplyFlow} className="bottom-[144px] left-[39%] right-[39%] h-3" />
+          <Pipe active={gn2SupplyFlow} className="bottom-[144px] left-[calc(37.5%+1.5rem)] right-[calc(37.5%+1.5rem)] h-3" />
 
           {/* All four lower valves collect independently into the chamber manifold. */}
           <Pipe
             active={chamberManifoldFlow}
-            className="bottom-24 left-[12.5%] right-[12.5%] h-3"
+            className="bottom-24 left-[calc(11%+1.125rem)] right-[calc(11%+1.125rem)] h-3"
           />
-          <Pipe active={chamberManifoldFlow} className="bottom-[89px] left-1/2 h-[7px] w-3 -translate-x-1/2" />
+          <Pipe active={chamberManifoldFlow} className="bottom-[86px] left-1/2 h-4 w-3 -translate-x-1/2" />
 
           <div
             className="absolute bottom-[108px] left-[calc(24%+1.65rem)] h-3 w-1 bg-base-400"
             aria-hidden="true"
           />
-          <div className="absolute bottom-[118px] left-[23.7%]">
+          <div className="absolute bottom-[118px] left-[23.15%]">
             <PressureGauge
               label="LOx T"
               value={temperatureHandler.getDisplayString(sensors.inletTemperatureC.value)}
@@ -503,64 +506,46 @@ export function LiquidsDashboard() {
               label="GN2"
               muted
               readings={[
-                { label: "P", value: "--", status: sensors.gn2PressurePa.status },
-                { label: "T", value: "--", status: sensors.gn2TemperatureC.status },
+                { label: "", value: "(Regulated)", status: sensors.gn2PressurePa.status }
               ]}
             />
           </div>
 
-          <div className="absolute left-[11%] top-28">
+          <div className="absolute left-[calc(11%-5px)] top-28 -translate-y-1">
             <ValveControl disabled={valveDisabled(ValveId.LoxPressurization)} label="LOx Press" moving={isValveMoving(ValveId.LoxPressurization)} open={valveState[ValveId.LoxPressurization]} onToggle={() => handleManualValveToggle(ValveId.LoxPressurization)} />
           </div>
-          <div className="absolute right-[11%] top-28">
+          <div className="absolute right-[calc(11%-5px)] top-28 -translate-y-1">
             <ValveControl disabled={valveDisabled(ValveId.KerosenePressurization)} label="Fuel Press" moving={isValveMoving(ValveId.KerosenePressurization)} open={valveState[ValveId.KerosenePressurization]} onToggle={() => handleManualValveToggle(ValveId.KerosenePressurization)} />
           </div>
 
-          <div className="absolute left-[2%] top-48 flex items-center gap-3">
-            <div className="translate-x-4">
-              <PressureGauge label="LOx P" value={pressureHandler.getDisplayString(sensors.loxTankPressurePa.value)} status={sensors.loxTankPressurePa.status} />
-            </div>
-            <div className={`h-3 w-14 ${loxPressurizationFlow ? "bg-slate-500 shadow-[0_0_10px_rgba(100,116,139,0.7)]" : "bg-base-400"}`} />
+          <div className="absolute left-[calc(1.5%-3px)] -translate-y-1" style={{ top: "31.5%" }}>
+            <ValveControl disabled={valveDisabled(ValveId.TankVent)} label="LOx Vent" moving={isValveMoving(ValveId.TankVent)} open={valveState[ValveId.TankVent]} onToggle={() => handleManualValveToggle(ValveId.TankVent)} />
           </div>
-          <div className="absolute right-[2%] top-48 flex flex-row-reverse items-center gap-3">
-            <div className="-translate-x-5">
-              <PressureGauge label="Fuel P" value={pressureHandler.getDisplayString(sensors.keroseneTankPressurePa.value)} status={sensors.keroseneTankPressurePa.status} />
-            </div>
-            <div className={`h-3 w-14 ${kerosenePressurizationFlow ? "bg-slate-500 shadow-[0_0_10px_rgba(100,116,139,0.7)]" : "bg-base-400"}`} />
-          </div>
-
-          <div className="absolute left-[1.5%] top-[35%]">
-            <ValveControl disabled={valveDisabled(ValveId.TankVent)} label="Tank Vent" moving={isValveMoving(ValveId.TankVent)} open={valveState[ValveId.TankVent]} onToggle={() => handleManualValveToggle(ValveId.TankVent)} />
-          </div>
-          <div className="absolute right-[17%] top-[35%]">
+          <div className="absolute right-[calc(17%-3px)] -translate-y-1" style={{ top: "31.5%" }}>
             <ValveControl disabled={valveDisabled(ValveId.KeroseneVent)} label="Fuel Vent" moving={isValveMoving(ValveId.KeroseneVent)} open={valveState[ValveId.KeroseneVent]} onToggle={() => handleManualValveToggle(ValveId.KeroseneVent)} />
           </div>
-          <p className="absolute right-[1%] top-[calc(35%-2px)] z-10 bg-base px-1 text-xs font-semibold">Fuel Fill</p>
+          <p className="absolute right-[1%] z-10 bg-base px-1 text-xs font-semibold" style={{ top: "31.5%" }}>Fuel Fill</p>
 
-          <div className="absolute left-[9%] top-[40%] translate-y-2">
+          <div className="absolute left-[8.2%] top-[42%] translate-y-2">
             <SensorReadout
               label="LOx"
               readings={[
-                { label: "P", value: pressureHandler.getDisplayString(sensors.loxTankPressurePa.value), status: sensors.loxTankPressurePa.status },
-                { label: "Level", value: "--", status: sensors.loxTankLevel.status },
-                { label: "T", value: "--", status: sensors.loxTankTemperatureC.status },
+                { label: "", value: pressureHandler.getDisplayString(sensors.loxTankPressurePa.value), status: sensors.loxTankPressurePa.status }
               ]}
             />
           </div>
-          <div className="absolute right-[9%] top-[40%] translate-y-4">
+          <div className="absolute right-[8.2%] top-[40%] translate-y-4">
             <SensorReadout
               label="Fuel"
               readings={[
-                { label: "P", value: pressureHandler.getDisplayString(sensors.keroseneTankPressurePa.value), status: sensors.keroseneTankPressurePa.status },
-                { label: "Level", value: "--", status: sensors.keroseneTankLevel.status },
-                { label: "T", value: "--", status: sensors.keroseneTankTemperatureC.status },
+                { label: "", value: pressureHandler.getDisplayString(sensors.keroseneTankPressurePa.value), status: sensors.keroseneTankPressurePa.status }
               ]}
             />
           </div>
 
-          <div className="absolute left-[9.5%] top-[59%]">
+          <div className="absolute left-[8.8%] top-[59%]">
             <SensorReadout
-              label={"LOx\nOrifice"}
+              label={"LOx Orifice"}
               compact
               readings={[
                 { label: "", value: formatPressureReading(sensors.loxOrificeDifferentialPressurePa.value), status: sensors.loxOrificeDifferentialPressurePa.status },
@@ -568,31 +553,31 @@ export function LiquidsDashboard() {
             />
           </div>
           <p className="absolute left-[1%] top-[72%] z-10 bg-base px-1 text-xs font-semibold">LOx Fill / Drain</p>
-          <div className="absolute right-[9.7%] top-[63%]">
+          <div className="absolute right-[8.8%] top-[63%]">
             <SensorReadout
-              label={"Fuel\nOrifice"}
+              label={"Fuel Orifice"}
               compact
               readings={[
                 { label: "", value: formatPressureReading(sensors.keroseneOrificeDifferentialPressurePa.value), status: sensors.keroseneOrificeDifferentialPressurePa.status },
               ]}
             />
           </div>
-          <p className="absolute right-[1%] top-[54%] z-10 bg-base px-1 text-xs font-semibold">Fuel Drain</p>
+          <p className="absolute right-[1%] top-[55.3%] z-10 bg-base px-1 text-xs font-semibold">Fuel Drain</p>
 
-          <div className="absolute bottom-30 left-[10.9%]">
+          <div className="absolute bottom-30 left-[calc(10.9%-5px)] translate-y-1">
             <ValveControl disabled={valveDisabled(ValveId.LoxMain)} label="LOx Main" {...loxMainPresentation} onToggle={() => handleManualValveToggle(ValveId.LoxMain)} />
           </div>
-          <div className="absolute bottom-32 left-[37.5%]">
+          <div className="absolute bottom-32 left-[calc(37.5%-6px)] translate-y-1">
             <ValveControl disabled={valveDisabled(ValveId.LoxPurge)} label="LOx Purge" moving={isValveMoving(ValveId.LoxPurge)} open={valveState[ValveId.LoxPurge]} onToggle={() => handleManualValveToggle(ValveId.LoxPurge)} />
           </div>
-          <div className="absolute bottom-32 right-[37.5%]">
+          <div className="absolute bottom-32 right-[calc(37.5%-5px)] translate-y-1">
             <ValveControl disabled={valveDisabled(ValveId.KerosenePurge)} label="Fuel Purge" moving={isValveMoving(ValveId.KerosenePurge)} open={valveState[ValveId.KerosenePurge]} onToggle={() => handleManualValveToggle(ValveId.KerosenePurge)} />
           </div>
-          <div className="absolute bottom-32 right-[10.9%]">
+          <div className="absolute bottom-32 right-[calc(10.9%-6px)] translate-y-1">
             <ValveControl disabled={valveDisabled(ValveId.KeroseneMain)} label="Fuel Main" {...keroseneMainPresentation} onToggle={() => handleManualValveToggle(ValveId.KeroseneMain)} />
           </div>
 
-          <div className="absolute bottom-1 left-1/2 flex -translate-x-1/2 -translate-y-5 flex-col items-center">
+          <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 -translate-y-2 flex-col items-center">
             <PressureGauge
               label="chamber"
               value={pressureHandler.getDisplayString(chamberPressurePa)}
@@ -636,7 +621,7 @@ export function LiquidsDashboard() {
             fillContainer
           />
         </div>
-        <div className="col-start-1 row-start-1 row-span-2 grid min-h-0 overflow-hidden grid-rows-2">
+        <div className="col-start-1 row-start-1 row-span-2 grid min-h-0 overflow-hidden grid-rows-[minmax(0,3fr)_minmax(0,2fr)]">
           <Sequence
             isActuatorNormallyOpen={(actuatorId) => daqState.valves[actuatorId]?.normallyOpen ?? false}
             daqSequence={sequenceDefinition}

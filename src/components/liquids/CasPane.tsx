@@ -87,9 +87,9 @@ export function CasPane() {
       aria-label="Caution and warning system"
     >
       <div className="flex items-baseline justify-between border-b border-base-300 pb-3">
-        <h2 className="text-lg font-bold">System Messages</h2>
+        <h2 className="text-xl font-bold">System Messages</h2>
         <span
-          className={`text-xs font-semibold ${
+          className={`text-[1.125rem] font-semibold ${
             alerts.length ? priorityTextClasses[alerts[0].priority] : "text-emerald-500"
           }`}
         >
@@ -102,7 +102,7 @@ export function CasPane() {
           alerts.map((alert, index) => (
             <div
               key={`${alert.topLine}-${index}`}
-              className={`rounded-md border px-3 py-2 text-xs font-semibold ${alertClasses[alert.priority]}`}
+              className={`rounded-md border px-3 py-2 text-[1.125rem] font-semibold ${alertClasses[alert.priority]}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -110,7 +110,7 @@ export function CasPane() {
                   {alert.bottomLine && <span className="block font-normal">{alert.bottomLine}</span>}
                 </div>
                 <button
-                  className="flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none transition-colors duration-300 hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current dark:hover:bg-white/20"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full text-[1.125rem] leading-none transition-colors duration-300 hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current dark:hover:bg-white/20"
                   type="button"
                   aria-label={`Dismiss ${alert.topLine}`}
                   title="Dismiss alert"
@@ -122,7 +122,7 @@ export function CasPane() {
             </div>
           ))
         ) : (
-          <p className="text-sm text-base-500">No active cautions or warnings.</p>
+          <p className="text-lg text-base-500">No active cautions or warnings.</p>
         )}
       </div>
 

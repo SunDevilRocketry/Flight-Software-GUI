@@ -43,11 +43,12 @@ export function ValveControl({ label, disabled = false, moving = false, movement
       disabled={disabled || moving || movementDirection !== undefined}
       aria-pressed={open}
       aria-label={label}
-      className={`relative isolate flex size-12 items-center justify-center overflow-hidden border-2 px-1 text-center text-xs font-bold leading-tight disabled:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${movementClasses} ${disabled ? "cursor-not-allowed grayscale" : ""} ${offFlag ? "ring-4 ring-orange-500" : ""}`}
+      className={`relative isolate flex items-center justify-center overflow-hidden border-2 px-1 text-center text-base font-bold leading-tight disabled:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${movementClasses} ${disabled ? "cursor-not-allowed grayscale" : ""} ${offFlag ? "ring-4 ring-orange-500" : ""}`}
+      style={{ width: "3.75rem", height: "3.75rem" }}
       title={`${label}: ${movementDirection ?? (moving ? "moving" : open ? "open" : "closed")}${offFlag ? " (off its photogate: trim it closed)" : ""}`}
     >
       {movementDirection && (
-        <span aria-hidden="true" className={`absolute inset-0 z-20 flex flex-col items-center justify-center px-1 text-center text-xs font-bold leading-tight ${animationClasses}`}>
+        <span aria-hidden="true" className={`absolute inset-0 z-20 flex flex-col items-center justify-center px-1 text-center text-base font-bold leading-tight ${animationClasses}`}>
           {renderLabel()}
         </span>
       )}
