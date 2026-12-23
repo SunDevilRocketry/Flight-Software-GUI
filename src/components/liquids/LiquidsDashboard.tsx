@@ -621,7 +621,7 @@ export function LiquidsDashboard() {
             fillContainer
           />
         </div>
-        <div className="col-start-1 row-start-1 row-span-2 grid min-h-0 overflow-hidden grid-rows-2">
+        <div className="col-start-1 row-start-1 row-span-2 grid min-h-0 overflow-hidden grid-rows-[minmax(0,3fr)_minmax(0,2fr)]">
           <Sequence
             isActuatorNormallyOpen={(actuatorId) => daqState.valves[actuatorId]?.normallyOpen ?? false}
             daqSequence={sequenceDefinition}

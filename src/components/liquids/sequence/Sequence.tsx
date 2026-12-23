@@ -405,7 +405,7 @@ export function Sequence({
         <div className="flex min-w-0 items-center gap-5">
           <Settings daqUrl={daqUrl} mainValveTrimEnabled={mainValveTrimEnabled} mainValveTrimValves={mainValveTrimValves} onDaqUrlChange={onDaqUrlChange} onMainValveNudge={onMainValveNudge} onMockDataSourceChange={onMockDataSourceChange} onMockSensorStatusChange={onMockSensorStatusChange} onTare={onTare} />
           <input
-            className="w-48 border border-base-400 bg-base px-2 py-1 font-mono text-3xl font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current read-only:cursor-default"
+            className="h-13 w-60 border border-base-400 bg-base px-2 py-0 font-mono text-4xl leading-none font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current read-only:cursor-default"
             type="text"
             aria-label="Sequence timer"
             readOnly={sequenceIsRunning || (isDaqConnected && (isDaqSequenceRunning || !daqSequence || isDaqCommandPending))}
@@ -424,7 +424,7 @@ export function Sequence({
         </div>
         <div className="flex items-center gap-2">
           <button
-            className="flex size-9 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            className="flex size-12 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             type="button"
             aria-label={showPauseIcon ? "PAUSE" : "STOP"}
             title={showPauseIcon ? "Pause the sequence timer" : "Stop the sequence timer"}
@@ -432,11 +432,11 @@ export function Sequence({
             onClick={stopCountdown}
           >
             {showPauseIcon
-              ? <Pause className="size-4" data-testid="pause-icon" aria-hidden="true" />
-              : <RotateCcw className="size-4" data-testid="reset-icon" aria-hidden="true" />}
+              ? <Pause className="size-6" data-testid="pause-icon" aria-hidden="true" />
+              : <RotateCcw className="size-6" data-testid="reset-icon" aria-hidden="true" />}
           </button>
           <button
-            className={`flex size-9 items-center justify-center border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
+            className={`flex size-12 items-center justify-center border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
               isSequenceSelectorOpen
                 ? "border-base-400 bg-cyan-400/20 dark:bg-cyan-300/15"
                 : "border-base-400 hover:bg-base-200"
@@ -449,10 +449,10 @@ export function Sequence({
             disabled={!isDaqConnected || isDaqCommandPending}
             onClick={toggleSequenceSelector}
           >
-            <span className="flex flex-col gap-1" aria-hidden="true">
-              <span className="h-0.5 w-4 bg-current" />
-              <span className="h-0.5 w-4 bg-current" />
-              <span className="h-0.5 w-4 bg-current" />
+              <span className="flex flex-col gap-1.5" aria-hidden="true">
+              <span className="h-0.5 w-5 bg-current" />
+              <span className="h-0.5 w-5 bg-current" />
+              <span className="h-0.5 w-5 bg-current" />
             </span>
           </button>
         </div>
@@ -461,14 +461,14 @@ export function Sequence({
       {isSequenceSelectorOpen ? (
         <div id="sequence-selector" className="flex min-h-0 flex-1 flex-col" role="region" aria-label="Select fire sequence">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
-            <p className="min-w-0 truncate text-sm font-semibold" aria-live="polite">
+            <p className="min-w-0 truncate text-lg font-semibold" aria-live="polite">
               Selected sequence:{" "}
               {selectedSequence
                 ? sequenceList.find(({ filename }) => filename === selectedSequence)?.name || selectedSequence
                 : "None"}
             </p>
-            <button
-              className="shrink-0 border border-base-400 px-4 py-2 font-semibold transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+              <button
+              className="min-h-12 shrink-0 border border-base-400 px-4 py-2 text-lg font-semibold transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
               type="button"
               disabled={!selectedSequence || isSequenceListLoading || isDaqCommandPending}
               onClick={() => void confirmSequenceSelection()}
@@ -478,23 +478,23 @@ export function Sequence({
           </div>
           <div className="themed-scrollbar min-h-0 flex-1 overflow-y-auto p-2" aria-live="polite">
             {isSequenceListLoading && (
-              <div className="flex items-center justify-center gap-2 p-6 text-sm text-base-500" role="status">
+              <div className="flex items-center justify-center gap-2 p-6 text-lg text-base-500" role="status">
                 <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
                 Loading sequences…
               </div>
             )}
             {sequenceListError && (
-              <p className="p-4 text-sm text-red-700 dark:text-red-300" role="alert">
+              <p className="p-4 text-lg text-red-700 dark:text-red-300" role="alert">
                 Unable to load sequences: {sequenceListError}
               </p>
             )}
             {!isSequenceListLoading && !sequenceListError && sequenceList.length === 0 && (
-              <p className="p-4 text-sm text-base-500">No sequences available.</p>
+              <p className="p-4 text-lg text-base-500">No sequences available.</p>
             )}
             {!isSequenceListLoading && sequenceList.map((sequenceOption) => (
               <button
                 key={sequenceOption.filename}
-                className={`mb-1 flex w-full flex-col border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-current ${
+                className={`mb-1 flex min-h-12 w-full flex-col border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-current ${
                   selectedSequence === sequenceOption.filename
                     ? "border-base-300 bg-cyan-400/20 dark:bg-cyan-300/15"
                     : "border-base-300 hover:bg-base-200"
@@ -506,9 +506,9 @@ export function Sequence({
                   : sequenceOption.filename}
                 onClick={() => setSelectedSequence(sequenceOption.filename)}
               >
-                <span className="font-semibold">{sequenceOption.name || sequenceOption.filename}</span>
+                <span className="text-lg font-semibold">{sequenceOption.name || sequenceOption.filename}</span>
                 {sequenceOption.name && sequenceOption.name !== sequenceOption.filename && (
-                  <span className="text-xs text-base-500">{sequenceOption.filename}</span>
+                  <span className="text-[1rem] text-base-500">{sequenceOption.filename}</span>
                 )}
               </button>
             ))}
@@ -520,20 +520,20 @@ export function Sequence({
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-base-300 px-4 py-2">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <span
-                  className="max-w-48 min-w-0 truncate text-xs font-semibold"
+                  className="max-w-48 min-w-0 truncate text-[1rem] font-semibold"
                   title={activeSequenceDisplayName}
                 >
                   {activeSequenceDisplayName}
                 </span>
                 <span className="h-5 w-px shrink-0 bg-base-300" aria-hidden="true" />
-                <label className="flex shrink-0 items-center gap-2 text-xs font-semibold">
+                <label className="flex shrink-0 items-center gap-2 text-[1rem] font-semibold">
                   Enable FIRE
                   <Toggle checked={isFireEnabled} label="Enable FIRE" onChange={setIsFireEnabled} />
                 </label>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
-                  className={`border-2 px-3 py-1.5 text-sm font-black tracking-wide text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
+                  className={`min-h-12 border-2 px-3 py-1.5 text-lg font-black tracking-wide text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
                     daqFireRunning
                       ? "border-emerald-700 bg-emerald-600 hover:bg-emerald-700"
                       : "border-red-700 bg-red-700 hover:bg-red-800"
@@ -548,7 +548,7 @@ export function Sequence({
               </div>
             </div>
           )}
-          <label className="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-2 text-xs font-semibold">
+          <label className="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-2 text-[1rem] font-semibold">
             Follow active step
             <Toggle
               checked={isAutoFollowEnabled}
@@ -575,7 +575,7 @@ export function Sequence({
             }}
           >
             {isDaqConnected && !daqSequence && (
-              <p className="p-4 text-sm text-base-500" role="status">Loading DAQ sequence…</p>
+              <p className="p-4 text-lg text-base-500" role="status">Loading DAQ sequence…</p>
             )}
             {sequenceSteps.map((step, index) => (
               <Step

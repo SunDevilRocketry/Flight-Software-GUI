@@ -20,13 +20,13 @@ export function Step({ action, active, disabled = false, name, startTime, onJump
         active ? "bg-cyan-400/20 dark:bg-cyan-300/15" : ""
       }`}
     >
-      <time className="font-mono text-sm font-bold tabular-nums text-base-600">{startTime}</time>
+      <time className="font-mono text-lg font-bold tabular-nums text-base-600">{startTime}</time>
       <div className="min-w-0">
-        <h3 className="truncate text-sm font-bold">{name}</h3>
-        <p className="mt-0.5 whitespace-pre-line font-mono text-xs text-base-500">{action}</p>
+        <h3 className="truncate text-lg font-bold">{name}</h3>
+        <p className="mt-0.5 whitespace-pre-line font-mono text-[1.125rem] text-base-500">{action}</p>
       </div>
       <button
-        className="border border-base-400 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        className="h-12 border border-base-400 px-4 text-[1.125rem] font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
         type="button"
         disabled={disabled}
         onClick={onJump}

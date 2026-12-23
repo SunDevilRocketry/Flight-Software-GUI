@@ -22,7 +22,7 @@ interface MainValveTrimProps {
 }
 
 const buttonClasses =
-  "h-9 border border-base-400 px-3 text-xs font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50";
+  "h-12 border border-base-400 px-3 text-[1rem] font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Nudges each main a few steps toward open or closed to re-zero it on its photogate. */
 export function MainValveTrim({ enabled, valves, onNudge }: MainValveTrimProps) {
@@ -32,11 +32,11 @@ export function MainValveTrim({ enabled, valves, onNudge }: MainValveTrimProps) 
   return (
     <section className="flex w-full flex-col border border-base-300 bg-base-100 p-4 shadow-lg" aria-label="Main valve trim">
       <div className="flex items-baseline justify-between border-b border-base-300 pb-3">
-        <h2 className="text-lg font-bold">Main valve trim</h2>
-        <label className="flex items-center gap-2 text-xs font-semibold">
+        <h2 className="text-xl font-bold">Main valve trim</h2>
+        <label className="flex items-center gap-2 text-[1rem] font-semibold">
           Steps
           <input
-            className="h-8 w-16 border border-base-400 bg-base px-2 font-mono text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            className="h-10 w-20 border border-base-400 bg-base px-2 font-mono text-lg font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             type="number"
             min={MIN_STEPS}
             max={MAX_STEPS}
@@ -45,7 +45,7 @@ export function MainValveTrim({ enabled, valves, onNudge }: MainValveTrimProps) 
           />
         </label>
       </div>
-      <ul className="mt-3 flex flex-col gap-2 text-xs">
+      <ul className="mt-3 flex flex-col gap-2 text-[1rem]">
         {MAINS.map(({ id, label, short }) => {
           const valve = valves[id];
           // The photogate reports "closed" only while its flag is in the gate.
@@ -67,7 +67,7 @@ export function MainValveTrim({ enabled, valves, onNudge }: MainValveTrimProps) 
           );
         })}
       </ul>
-      {!validSteps && <p className="mt-2 text-xs text-orange-500">Steps must be {MIN_STEPS}–{MAX_STEPS}.</p>}
+      {!validSteps && <p className="mt-2 text-[1rem] text-orange-500">Steps must be {MIN_STEPS}–{MAX_STEPS}.</p>}
     </section>
   );
 }

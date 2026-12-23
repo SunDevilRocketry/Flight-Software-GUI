@@ -66,10 +66,10 @@ interface UnitSelectProps {
 
 function UnitSelect({ label, onChange, options, value }: UnitSelectProps) {
   return (
-    <label className="grid grid-cols-[1fr_10rem] items-center gap-4 border-b border-base-300 py-3 text-sm font-semibold last:border-b-0">
+    <label className="grid grid-cols-[1fr_10rem] items-center gap-4 border-b border-base-300 py-3 text-lg font-semibold last:border-b-0">
       {label}
       <select
-        className="h-9 border border-base-400 bg-base px-2 text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        className="h-11 border border-base-400 bg-base px-2 text-lg font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
       >
@@ -182,13 +182,13 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
   return (
     <>
       <button
-        className="flex size-9 shrink-0 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        className="flex size-12 shrink-0 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
         type="button"
         aria-label="Open dashboard options"
         title="Dashboard options"
         onClick={() => setIsOptionsOpen(true)}
       >
-        <SettingsIcon size={18} aria-hidden="true" />
+        <SettingsIcon size={24} aria-hidden="true" />
       </button>
 
       {isOptionsOpen && (
@@ -211,7 +211,7 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
               {categories.map((category) => (
                 <button
                   key={category.id}
-                  className={`px-2 py-2 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-current ${
+                  className={`min-h-12 px-2 py-2 text-left text-lg font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-current ${
                     activeCategory === category.id ? "bg-base-400 text-base-100" : "hover:bg-base-300"
                   }`}
                   type="button"
@@ -223,24 +223,24 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
             </nav>
             <div className="flex min-w-0 flex-1 flex-col p-6">
               <div className="flex items-center justify-between pb-6">
-                <h3 className="text-xl font-bold">{activeCategory === "general" ? "General" : activeCategory === "daq" ? "DAQ" : activeCategory === "units" ? "Units" : "Mock"}</h3>
+                <h3 className="text-2xl font-bold">{activeCategory === "general" ? "General" : activeCategory === "daq" ? "DAQ" : activeCategory === "units" ? "Units" : "Mock"}</h3>
                 <button
-                  className="flex size-9 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                  className="flex size-12 items-center justify-center border border-base-400 transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
                   type="button"
                   aria-label="Close dashboard options"
                   title="Close"
                   onClick={() => setIsOptionsOpen(false)}
                 >
-                  <X size={18} aria-hidden="true" />
+                  <X size={24} aria-hidden="true" />
                 </button>
               </div>
               {activeCategory === "general" ? (
                 <div>
                   <div className="flex items-center justify-between border-b border-base-300 py-3">
-                    <span className="text-sm font-semibold">Dark Mode</span>
+                    <span className="text-lg font-semibold">Dark Mode</span>
                     <ThemeToggle darkMode={darkMode} onDarkModeChange={updateDarkMode} />
                   </div>
-                  <label className="flex items-center justify-between border-b border-base-300 py-3 text-sm font-semibold">
+                  <label className="flex items-center justify-between border-b border-base-300 py-3 text-lg font-semibold">
                     Mute all alerts
                     <Toggle
                       checked={isAlertsMuted}
@@ -255,10 +255,10 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
                 </div>
               ) : activeCategory === "daq" ? (
                 <div>
-                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-sm font-semibold">
+                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-lg font-semibold">
                     DAQ URL
                     <input
-                      className="h-9 min-w-0 flex-1 border border-base-400 bg-base px-2 font-mono text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                      className="h-11 min-w-0 flex-1 border border-base-400 bg-base px-2 font-mono text-lg font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
                       type="url"
                       value={daqUrl}
                       onChange={(event) => {
@@ -269,9 +269,9 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
                     />
                   </label>
                   <div className="flex items-center justify-between gap-4 border-b border-base-300 py-3">
-                    <span className="text-sm font-semibold">Load cells</span>
+                    <span className="text-base-700 text-lg font-semibold dark:text-highlight">Load cells</span>
                     <button
-                      className="border border-base-400 px-3 py-2 text-sm font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                      className="min-h-12 border border-base-400 px-3 py-2 text-lg font-semibold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
                       type="button"
                       onClick={() => void onTare()}
                     >
@@ -317,10 +317,10 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
                 </div>
               ) : (
                 <div className="flex flex-col gap-6">
-                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-sm font-semibold">
+                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-lg font-semibold">
                     This page is not certified by Avionics SQA. It exists only for UI testing purposes.
                   </label>
-                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-sm font-semibold">
+                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-base-700 text-lg font-semibold dark:text-highlight">
                     Use mock data source
                     <Toggle
                       checked={mockDataEnabled}
@@ -332,10 +332,10 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
                       }}
                     />
                   </label>
-                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-sm font-semibold">
+                  <label className="flex items-center justify-between gap-4 border-b border-base-300 py-3 text-lg font-semibold">
                     Sensor status
                     <select
-                      className="h-9 border border-base-400 bg-base px-2 text-sm font-normal"
+                      className="h-11 border border-base-400 bg-base px-2 text-lg font-normal"
                       value={mockSensorStatus}
                       onChange={(event) => {
                         const status = event.target.value as ReadingStatus;
@@ -350,24 +350,24 @@ export function Settings({ daqUrl = "http://localhost:8000", mainValveTrimEnable
                     </select>
                   </label>
                   <div className="flex flex-col gap-2">
-                    <h4 className="text-sm font-semibold">CAS alert tests</h4>
+                    <h4 className="text-lg font-semibold">CAS alert tests</h4>
                     <div className="flex flex-wrap gap-2">
                       <button
-                        className="border border-base-400 px-2 py-1 text-xs font-semibold"
+                        className="min-h-12 border border-base-400 px-3 py-2 text-base-700 text-lg font-semibold dark:text-highlight"
                         type="button"
                         onClick={() => new Alert("TEST INFO", "Created from mock settings", AlertPriority.INFO)}
                       >
                         Test info
                       </button>
                       <button
-                        className="border border-orange-500 px-2 py-1 text-xs font-semibold text-orange-800 dark:text-orange-200"
+                        className="min-h-12 border border-orange-500 px-3 py-2 text-lg font-semibold text-orange-800 dark:text-orange-200"
                         type="button"
                         onClick={() => new Alert("TEST CAUTION", "Created from mock settings", AlertPriority.CAUTION)}
                       >
                         Test caution
                       </button>
                       <button
-                        className="border border-accent-red px-2 py-1 text-xs font-semibold text-red-700 dark:text-red-300"
+                        className="min-h-12 border border-accent-red px-3 py-2 text-lg font-semibold text-red-700 dark:text-red-300"
                         type="button"
                         onClick={() => new Alert("TEST WARNING", "Created from mock settings", AlertPriority.WARNING)}
                       >
